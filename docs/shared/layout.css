@@ -1,0 +1,329 @@
+/*
+ * The map-app layout both pages share. From 1024 px wide the map fills the
+ * left of the window and a 400 px panel sits on the right, scrolling on its
+ * own; the page itself does not scroll. Narrower, the map sits above the
+ * panel. The map sits 16 px in from the header, the window edges and the
+ * panel, with 16 px corners; the canvas rounds itself, so popovers can still
+ * reach past the map's edge.
+ *
+ * Over the map: an info button top left, the 2D/3D switch top right, Layers
+ * bottom left, the timeline along the bottom and the map buttons bottom
+ * right. Colours, buttons, the steps, popovers and the timeline bar itself
+ * come from theme.css.
+ */
+.app {
+  display: flex;
+  flex-direction: column;
+}
+.panel {
+  order: 2;
+  background: var(--surface);
+}
+.map {
+  order: 1;
+  position: relative;
+  height: clamp(420px, 66vw, 760px);
+  margin: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+@media (min-width: 1024px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .app {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .map {
+    grid-area: 1 / 1;
+    height: auto;
+    min-height: 0;
+  }
+  .panel {
+    grid-area: 1 / 2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--line);
+  }
+}
+
+/* ---------- the map ---------- */
+.map canvas,
+.loading {
+  border-radius: 15px; /* inside the 1 px border */
+}
+.map canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.map canvas:active {
+  cursor: grabbing;
+}
+.map canvas:focus-visible {
+  outline-offset: -3px;
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--dim);
+  font-weight: 500;
+}
+/* buttons floating over the map get a shadow to lift them off it */
+.map-btn,
+.map .seg {
+  box-shadow: var(--shadow);
+}
+.map-tl {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+}
+.map-tr {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.about {
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(360px, calc(100vw - 60px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.about h2 {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.about p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+/* Layers, the timeline and the map buttons share the bottom edge; the map credit sits under them. */
+.map-bottom {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.map-bottom > * {
+  pointer-events: auto;
+}
+.layers {
+  position: relative;
+  flex: none;
+}
+.layers .pop {
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+}
+.layers legend {
+  float: left; /* keeps the legend inside the box */
+  width: 100%;
+  padding: 2px 8px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.lay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.lay:hover {
+  background: var(--seg-bg);
+}
+.lay input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.timeline-bar {
+  flex: 1 1 auto;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.ctl-stack {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ctl-stack .btn {
+  font-size: 18px;
+  line-height: 1;
+}
+.sw {
+  flex: none;
+  display: inline-block;
+}
+.k {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* ---------- the panel ---------- */
+.panel-head {
+  padding: 18px 20px 14px;
+}
+.panel-head h1 {
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.panel-head p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.hint {
+  margin: 0;
+  min-height: 1.45em;
+  font-size: 13px;
+  color: var(--dim);
+}
+.hint:empty {
+  display: none;
+}
+.term {
+  white-space: nowrap;
+}
+.tiny {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+/* "Learn how it works": closed at first */
+.learn {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.learn summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.learn summary::-webkit-details-marker {
+  display: none;
+}
+.learn summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 200ms ease;
+}
+.learn[open] summary::before {
+  transform: rotate(45deg);
+}
+.learn > :not(summary) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+.learn > :last-child {
+  margin-bottom: 14px;
+}
+.learn h3 {
+  margin-top: 12px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.learn p {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.learn .btn {
+  margin-top: 10px;
+  text-decoration: none;
+}
+.points {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-left: 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.points b {
+  color: var(--ink);
+}
+
+@media (max-width: 1023px) {
+  .map canvas {
+    cursor: default;
+  }
+}
+/* Phones, until the bottom sheet: a taller map, the timeline on its own row
+   and the map buttons in two columns. */
+@media (max-width: 767px) {
+  .map {
+    height: max(480px, 72svh);
+  }
+  .map-bottom {
+    flex-wrap: wrap;
+  }
+  .timeline-bar {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .tl-label {
+    min-width: 0 !important;
+  }
+  .ctl-stack {
+    display: grid;
+    grid-template-columns: repeat(2, 36px);
+    margin-left: auto;
+  }
+}

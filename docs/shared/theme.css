@@ -369,7 +369,8 @@ button {
   font-size: 15px;
   font-weight: 700;
 }
-.num {
+/* the step number badge, only in a step's heading (tables use .num for numbers) */
+.step h2 .num {
   display: inline-grid;
   place-items: center;
   flex: none;

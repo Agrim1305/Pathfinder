@@ -50,6 +50,11 @@ bumped on every change, so a browser never mixes a cached old file with a new on
   choice in localStorage and the URL hash, and fades colours for 300 ms (at once under
   reduced motion). The canvases listen and fade their own palettes. `tests/test_contrast.js`
   checks every text and control colour, and the map label colours, against WCAG AA.
+- **Layout, `layout.css`.** Both pages share one map-app layout: from 1024 px wide the map
+  fills the left of the window, 16 px in from every edge, with a 400 px panel on the right
+  that scrolls on its own, so the page never does. Over the map sit an info button, the
+  2D/3D switch, Layers, the timeline bar and the map buttons. `tools/check_layout.js`
+  checks the fit at 1440 x 900 and 1920 x 1080 for both pages.
 - **Page controls, `ui.js`.** A search box with a list that follows the ARIA combobox
   pattern (arrows move through the matches, Enter picks, Escape puts the chosen value
   back), popovers that close on Escape or a click elsewhere, "?" toggletips whose bubble is

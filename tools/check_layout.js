@@ -1,13 +1,15 @@
 // Checks the desktop layout in headless Chrome at 1440 x 900 and 1920 x 1080,
-// light and dark, from a fresh browser profile, on a first visit (with the
-// welcome card) and a return visit:
+// light and dark, from a fresh browser profile: the Adelaide page on a first
+// visit (with the welcome card) and a return visit, and the grid in 2D, 3D
+// and Step through:
 //   - the page itself never scrolls, down or sideways
 //   - the panel fills the right of the window below the header, and the map
 //     sits 16 px in from the header, the window edges and the panel, with
 //     16 px corners that the canvas rounds itself (nothing clips popovers)
 //   - nothing in the panel is wider than the panel
-//   - step 1 and the first result card show without scrolling the panel
-//   - the welcome card shows on the first visit only
+//   - on Adelaide, step 1 and the first result card show without scrolling
+//     the panel, and the welcome card shows on the first visit only
+//   - on the grid, step 1 shows without scrolling the panel
 // and saves a screenshot of each (reduced motion, so the replay shows its end).
 //
 // Serve docs/ first (python -m http.server 8000 --directory docs), then:
@@ -22,11 +24,20 @@ const [base = "http://localhost:8000/", outDir] = process.argv.slice(2);
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SIZES = [[1440, 900], [1920, 1080]];
 const THEMES = ["light", "dark"];
+const ADELAIDE = { ready: "!!window.app", must: ["#step1", ".rc"] };
+const GRID = { ready: "!!document.querySelector('.tl-label').textContent", must: ["#setup"] };
+const PAGES = [
+  Object.assign({ name: "adelaide-welcome", path: "?first", welcome: true }, ADELAIDE),
+  Object.assign({ name: "adelaide", path: "?return", welcome: false }, ADELAIDE),
+  Object.assign({ name: "grid-2d", path: "grid/?a", hash: "view=2d&" }, GRID),
+  Object.assign({ name: "grid-3d", path: "grid/?b", hash: "view=3d&" }, GRID),
+  Object.assign({ name: "grid-step", path: "grid/?c", hash: "mode=step&" }, GRID),
+];
 
-// Runs in the page; returns a list of problems.
-const CHECK = `(() => {
+// Runs in the page; returns a list of problems. must: what has to show without scrolling the panel.
+const CHECK = (must) => `(() => {
   const r = (el) => el.getBoundingClientRect(), bad = [];
-  const doc = document.documentElement, panel = document.getElementById("panel"), map = document.getElementById("map"), top = document.querySelector(".top");
+  const doc = document.documentElement, panel = document.getElementById("panel"), map = document.querySelector(".map"), top = document.querySelector(".top");
   if (doc.scrollHeight > innerHeight || doc.scrollWidth > innerWidth) bad.push("the page scrolls: " + doc.scrollWidth + " x " + doc.scrollHeight);
   const p = r(panel), m = r(map), h = r(top);
   const near = (a, b) => Math.abs(a - b) <= 1;
@@ -36,7 +47,7 @@ const CHECK = `(() => {
   const ms = getComputedStyle(map), cs = getComputedStyle(map.querySelector("canvas"));
   if (ms.borderTopLeftRadius !== "16px" || cs.borderTopLeftRadius !== "15px" || ms.overflow !== "visible") bad.push("the map corners are not rounded on the canvas, or the map clips");
   if (panel.scrollWidth > panel.clientWidth) bad.push("something in the panel is wider than it");
-  for (const sel of ["#step1", ".rc"]) if (r(document.querySelector(sel)).bottom > p.bottom) bad.push(sel + " needs the panel scrolled to see it");
+  for (const sel of ${JSON.stringify(must)}) if (r(document.querySelector(sel)).bottom > p.bottom) bad.push(sel + " needs the panel scrolled to see it");
   return bad;
 })()`;
 
@@ -60,23 +71,27 @@ const CHECK = `(() => {
       const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-      // a first visit (with the welcome card), then a return visit
-      for (const visit of ["first", "return"]) {
-        await send("Page.navigate", { url: `${base}?${visit}#theme=${theme}` });
-        await evaluate(`new Promise((r) => { const go = () => { try { ${visit === "first" ? "localStorage.removeItem" : "localStorage.setItem"}("pathfinder-welcome-seen", "1"); } catch (e) {} r(); }; document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); })`);
-        await send("Page.reload");
+      for (const page of PAGES) {
+        await send("Page.navigate", { url: `${base}${page.path}#${page.hash || ""}theme=${theme}` });
+        if ("welcome" in page) {
+          // Adelaide: forget or remember the welcome card, then load again
+          await evaluate(`new Promise((r) => { const go = () => { try { ${page.welcome ? "localStorage.removeItem" : "localStorage.setItem"}("pathfinder-welcome-seen", "1"); } catch (e) {} r(); }; document.readyState === "loading" ? addEventListener("DOMContentLoaded", go) : go(); })`);
+          await send("Page.reload");
+        }
         await new Promise((r) => setTimeout(r, 300));
         const t0 = Date.now();
-        while (Date.now() - t0 < 20000 && !(await evaluate("!!window.app && document.fonts.status === 'loaded'"))) await new Promise((r) => setTimeout(r, 100));
+        while (Date.now() - t0 < 20000 && !(await evaluate(`(() => { try { return ${page.ready} && document.fonts.status === "loaded"; } catch (e) { return false; } })()`))) await new Promise((r) => setTimeout(r, 100));
         await new Promise((r) => setTimeout(r, 500));
-        const problems = await evaluate(CHECK);
-        const welcome = await evaluate("!document.getElementById('welcome').hidden");
-        if (welcome !== (visit === "first")) problems.push(`the welcome card ${welcome ? "shows" : "is missing"} on a ${visit} visit`);
-        console.log(`${w} x ${h} ${theme}, ${visit} visit: ${problems.length ? problems.join("; ") : "fits"}`);
+        const problems = await evaluate(CHECK(page.must));
+        if ("welcome" in page) {
+          const shown = await evaluate("!document.getElementById('welcome').hidden");
+          if (shown !== page.welcome) problems.push(`the welcome card ${shown ? "shows" : "is missing"}`);
+        }
+        console.log(`${page.name}, ${w} x ${h} ${theme}: ${problems.length ? problems.join("; ") : "fits"}`);
         fails += problems.length;
         if (outDir) {
           const shot = await send("Page.captureScreenshot", { format: "png" });
-          fs.writeFileSync(path.join(outDir, `adelaide-${w}-${theme}${visit === "first" ? "-welcome" : ""}.png`), Buffer.from(shot.data, "base64"));
+          fs.writeFileSync(path.join(outDir, `${page.name}-${w}-${theme}.png`), Buffer.from(shot.data, "base64"));
         }
       }
       await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
