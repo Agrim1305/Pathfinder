@@ -356,7 +356,7 @@
       style: S.style, fromStyle: S.fromStyle, fade,
       layers: S.layers, hover: S.hover, focus: S.focus,
       step: S.mode === "step" ? { algo: S.algo, queue: queueAt(stepAt(S.t)) } : null,
-      controls: MapLabels.controlBoxes(view.canvas, document.querySelectorAll("#mapbox .chip, #mapbox .overlay-zoom .btn")),
+      controls: MapLabels.controlBoxes(view.canvas, document.querySelectorAll("#mapbox .map-tl > *, #mapbox .map-tr > *, #mapbox .map-bottom > *")),
     });
     if (S.hover || S.focus) placeTip();
     return busy;
@@ -466,7 +466,7 @@
     const step = S.mode === "step";
     document.querySelectorAll(".step-only").forEach((el) => (el.hidden = !step));
     document.querySelectorAll(".compare-only").forEach((el) => (el.hidden = step));
-    document.querySelectorAll("[data-nav]").forEach((b) => b.setAttribute("aria-pressed", String(step ? b.dataset.nav === "step" : b.dataset.nav === S.view)));
+    document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
     document.querySelectorAll("[data-cam]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cam === S.view)));
     document.querySelectorAll("[data-algo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.algo === S.algo)));
     $("mapbox").parentElement.style.setProperty("--ov-run", T.STYLES[S.style].overlay[OVERLAY[S.algo]]);
@@ -474,9 +474,9 @@
     view.kick();
   }
 
-  function setNav(n) {
-    keepStep(() => (S.mode = n === "step" ? "step" : "compare"));
-    if (n !== "step" && n !== S.view) setView(n, false);
+  // "Compare | Step through" at the top of the panel
+  function setMode(m) {
+    keepStep(() => (S.mode = m));
     writeHash();
     renderMode();
   }
@@ -492,7 +492,6 @@
     S.view = v;
     if (v === "3d" && PAINT.includes(S.tool)) S.tool = "start";
     document.querySelectorAll("[data-cam]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cam === v)));
-    if (S.mode === "compare") document.querySelectorAll("[data-nav]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nav === v)));
     view.mode3d = v === "3d";
     fitBoard(instant);
     labels = mapLabels();
@@ -558,7 +557,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.tool === S.tool));
       b.hidden = S.view === "3d" && PAINT.includes(b.dataset.tool);
     });
-    document.querySelectorAll("[data-layer]").forEach((b) => b.setAttribute("aria-pressed", String(S.layers[b.dataset.layer])));
+    document.querySelectorAll("[data-layer]").forEach((b) => (b.checked = S.layers[b.dataset.layer]));
     $("hint").textContent = S.note || HINTS[S.tool];
     // turning and tilting are 3D only
     $("help").textContent = S.view === "3d" ? "Drag to move the map. Right-drag or Ctrl and drag to turn and tilt it. Scroll or pinch to zoom." : "Drag to move the map. Scroll or pinch to zoom.";
@@ -593,10 +592,11 @@
   }
 
   // ---------- controls ----------
-  // Frame the whole board below the layer chips; in 3D leave room for the hills.
+  // Frame the whole board between the buttons at the top of the map and the
+  // timeline along the bottom; in 3D leave room for the hills.
   function fitBoard(instant) {
     const pts = [0, 0, cols(), rows()], d3 = view.mode3d;
-    Object.assign(view.fitOpts, d3 ? { fill: [0.84, 0.64], nudge: 34 } : { fill: [0.92, 0.84], nudge: 24 });
+    Object.assign(view.fitOpts, d3 ? { fill: [0.84, 0.62], nudge: 18 } : { fill: [0.86, 0.78], nudge: -12 });
     const pose = d3 ? POSE_3D : { th: 0, tilt: 0 };
     const k = view.framing(pts, pose.th, pose.tilt).k;
     view.kRange = [k * 0.6, k * 8];
@@ -633,11 +633,12 @@
       S.note = "";
       renderTools();
     }));
-    document.querySelectorAll("[data-layer]").forEach((b) => b.addEventListener("click", () => {
-      S.layers[b.dataset.layer] = !S.layers[b.dataset.layer];
-      renderTools();
+    document.querySelectorAll("[data-layer]").forEach((b) => b.addEventListener("change", () => {
+      S.layers[b.dataset.layer] = b.checked;
       view.kick();
     }));
+    UI.popover($("layersBtn"), $("layersPanel"), () => view && view.kick());
+    UI.popover($("aboutBtn"), $("aboutPanel"), () => view && view.kick());
     $("resetPins").addEventListener("click", () => {
       const s = S.base.start, e = S.base.end;
       if (!dry(s) || !dry(e)) return note("A pin's first cell is creek now. Reset the map first.");
@@ -669,7 +670,7 @@
       },
       speed: (x) => (S.speed = x),
     });
-    document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => setNav(b.dataset.nav)));
+    document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
     document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.cam, false)));
     document.querySelectorAll("[data-algo]").forEach((b) => b.addEventListener("click", () => setAlgo(b.dataset.algo)));
     $("styleBtn").addEventListener("click", () => openStyles($("styleMenu").hidden));
@@ -739,7 +740,7 @@
   view = new MapView($("cv"), {
     mode3d: S.view === "3d",
     pose3d: POSE_3D,
-    height: (w) => Math.round(Math.max(340, Math.min(w * 0.8, innerHeight - 230))),
+    height: () => $("mapbox").clientHeight, // the map box sets the size (../shared/layout.css)
     draw: frame,
     pick: (X, Y) => {
       const cell = cellAt(X, Y, S.view === "3d");
@@ -747,10 +748,9 @@
     },
     grab,
     keyStep: 1,
-    // leave room for the layer chips across the top
-    fit: { fill: [0.92, 0.84], minSpan: 1, kRange: [2, 400], nudge: 24 },
+    fit: { minSpan: 1, kRange: [2, 400] }, // fitBoard() sets the rest
   });
-  view.bindButtons($("mapbox").querySelector(".overlay-zoom"));
+  view.bindButtons($("ctl"));
   setStyle(styleFor(PathfinderTheme.current()), 0);
   PathfinderTheme.onChange((theme, fade) => setStyle(styleFor(theme), fade ? THEME_FADE_MS : 0));
   fitBoard(true);

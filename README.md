@@ -46,27 +46,30 @@ checked and how far it is from the start.
   <img alt="Adelaide CBD in 3D beside the three-step panel: A* and Dijkstra find the same 20 min walk, A* checking 314 junctions to Dijkstra's 2,979, and the BFS route is 5 min longer" src="docs/screenshots/adelaide-light.png">
 </picture>
 
-**Grid 2D**: the same searches on a hilly grid. Scrub through every step, hover a cell for
-its real g, h and f, turn on "Cells A\* skipped" to see what the heuristic saves, move the
-pins, dig or fill the creek, and pick a bundled map or shuffle a random one from a seed.
+**Grid 2D**: the same searches on a hilly grid, laid out like the Adelaide page: the map on
+the left and a panel on the right that sets up the board, compares the routes and says what
+happened. Scrub through every step, hover a cell for its real g, h and f, turn on "Cells A\*
+skipped" under Layers to see what the heuristic saves, move the pins, dig or fill the creek,
+and pick a bundled map or shuffle a random one from a seed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/grid-2d-dark.png">
   <img alt="Grid 2D on the detour map: BFS climbs the hill, A* goes around it and takes 59% fewer nodes off the queue than Dijkstra" src="docs/screenshots/grid-2d-light.png">
 </picture>
 
-**Grid 3D**: the same run and timeline on a lit terrain model, here in the Topo map style.
-Drag to move it, right-drag or Ctrl and drag to turn and tilt it, or use the compass and the
-turn and tilt buttons. The map style picker offers Terrain, Topo, Clay and Night.
+**Grid 3D**: the same run and timeline on a lit terrain model; the 2D/3D switch sits at the
+top right of the map. Drag to move it, right-drag or Ctrl and drag to turn and tilt it, or use
+the compass and the turn and tilt buttons. The map style picker offers Terrain, Topo, Clay
+and Night.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/grid-3d-dark.png">
-  <img alt="Grid 3D in the Topo style: contour lines on the hill, the creek sunk into the ground, and both routes on the surface" src="docs/screenshots/grid-3d-light.png">
+  <img alt="Grid 3D: the hill and the creek as a lit model, with the BFS route over the hill and the best route around it" src="docs/screenshots/grid-3d-light.png">
 </picture>
 
-**Step through**: one search, one step at a time. The queue after each step, with the entry
-that comes out next and the stale copies that lazy deletion leaves behind, and the lines of
-pseudocode that step ran.
+**Step through** (the switch at the top of the grid's panel): one search, one step at a
+time. The queue after each step, with the entry that comes out next and the stale copies that
+lazy deletion leaves behind, and the lines of pseudocode that step ran.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/step-through-dark.png">
