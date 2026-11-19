@@ -48,3 +48,5 @@ jobs:
         run: node tests/test_claims.js
       - name: Check the Adelaide page's pin names, place search and summary
         run: node tests/test_text.js
+      - name: Check Step through's debugger against the real search
+        run: node tests/test_debug.js

@@ -67,13 +67,17 @@ and Night.
   <img alt="Grid 3D: the hill and the creek as a lit model, with the BFS route over the hill and the best route around it" src="docs/screenshots/grid-3d-light.png">
 </picture>
 
-**Step through** (the switch at the top of the grid's panel): one search, one step at a
-time. The queue after each step, with the entry that comes out next and the stale copies that
-lazy deletion leaves behind, and the lines of pseudocode that step ran.
+**Step through** (the switch at the top of the grid's panel): a debugger for one search.
+Step a line of pseudocode at a time (the pop, the goal and stale checks, closing the node,
+each neighbour, each push), a whole expansion, or Continue to the next pause point: the goal
+popped, a stale pop, a neighbour skipped as closed, a cell getting a cheaper g, or any cell
+you pick from its tooltip. Each has a back version. A variables panel, the queue (the entry
+just pushed highlighted, the one just popped struck out) and a log of every line, which you
+can click to go back to, follow along, and the map rings the node being expanded.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/step-through-dark.png">
-  <img alt="Step through at step 40 of A*: the queue table marks a stale copy of the cell just expanded and the next entry out" src="docs/screenshots/step-through-light.png">
+  <img alt="Step through paused on a stale pop on Detour: A* takes (1,1) off the queue a second time and skips it, with the variables, the queue and the log beside the map" src="docs/screenshots/step-through-light.png">
 </picture>
 
 ### Run it locally
@@ -188,7 +192,8 @@ the page, such as the cells A\* skipped), `test_terrain.js`, `test_view.js` (the
 camera), `test_labels.js` (map labels never overlap each other, a pin or a control),
 `test_generate.js` (a seed always gives the same random map, with the pins connected),
 `test_claims.js` (the figures quoted on the site, such as "77% fewer junctions", match a fresh
-measurement), `test_text.js` (the Adelaide pin names, place search and summary sentence) and
+measurement), `test_debug.js` (every line Step through shows matches the real search's trace,
+stepping back is exact, and pause points stop at the right lines), `test_text.js` (the Adelaide pin names, place search and summary sentence) and
 `test_contrast.js` (every text and control colour meets WCAG AA in both themes).
 `node tools/check_layout.js http://localhost:8000/` checks in headless Chrome that the front
 page fits one screen at 1440 x 900 and 1920 x 1080 in both themes.
@@ -240,7 +245,8 @@ docs/index.html      the front page: the Adelaide CBD map
 docs/adelaide/       Adelaide code and data: graph.js (searches), map.js (2D and 3D map),
                      text.js (pin names, place search, summary sentence)
 docs/grid/           the grid demo: Grid 2D, Grid 3D and Step through
-docs/                shared engine files (pathfinder.js, terrain.js, runs.js, generate.js)
+docs/                shared engine files (pathfinder.js, terrain.js, runs.js, generate.js,
+                     debug.js for Step through)
 docs/shared/         camera, theme, labels, search boxes, popovers, timeline and other shared code
 example.py           using the module from Python
 generate_maps.py     builds the test maps
