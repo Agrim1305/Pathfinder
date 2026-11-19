@@ -392,7 +392,12 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 3px solid var(--ov-run);
+  border: 3px solid var(--ink);
+}
+.lg-nb {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--ink);
 }
 .lg-ramp {
   width: 34px;
@@ -403,17 +408,6 @@
 .algo-seg {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.step-count {
-  margin: 0;
-  font-size: 12.5px;
-}
-.step-sentence {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 1.35;
-  color: var(--ink) !important;
 }
 .q-head {
   display: flex;
@@ -438,7 +432,7 @@
   padding: 4px 6px;
 }
 .queue td {
-  padding: 6px;
+  padding: 2px 6px;
   border-top: 1px solid var(--line);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
@@ -459,28 +453,270 @@
   font-weight: 600;
 }
 .queue.no-cost th.num,
-.queue.no-cost td.num {
+.queue.no-cost td.num,
+.queue.no-h th:nth-child(4),
+.queue.no-h td.h {
   display: none;
+}
+.queue tr.popped td {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+.queue tr.popped td.tag {
+  text-decoration: none;
+}
+.queue tr.pushed td {
+  background: color-mix(in srgb, var(--focus) 16%, var(--surface));
 }
 .small {
   font-size: 12.5px;
 }
 .code {
   margin: 0;
-  font: 12px/1.65 var(--mono);
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 11.5px/1.45 var(--mono);
   color: var(--ink-2);
   overflow-x: auto;
 }
 .code .ln {
+  position: relative;
   display: block;
+  padding: 0 8px 0 22px;
   white-space: pre;
 }
-.code mark {
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-radius: 6px;
+/* the line that just ran, with an arrow in the gutter */
+.code .ln.now {
   background: var(--primary-bg);
   color: var(--primary-ink);
+}
+.code .ln.now::before {
+  content: "\25B6";
+  position: absolute;
+  left: 8px;
+  font-size: 8px;
+}
+
+/* ---------- the debugger: fills the panel in Step through ---------- */
+.panel[data-show="step"] .panel-head h1,
+.panel[data-show="step"] .panel-head > p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.panel[data-show="step"] .panel-head {
+  padding-bottom: 10px;
+}
+.panel[data-show="step"] .mode-seg {
+  margin-bottom: 0;
+}
+.dbg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+.dbg h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dbg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dbg-row .algo-seg {
+  flex: 1;
+}
+.pauses {
+  position: relative;
+  flex: none;
+}
+.pauses .pop {
+  top: calc(100% + 6px);
+  right: 0;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+}
+.pauses legend {
+  float: left;
+  width: 100%;
+  padding: 2px 8px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.pauses .tiny {
+  padding: 6px 8px 2px;
+}
+.pause-n:empty {
+  display: none;
+}
+.pause-n {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  font-size: 12px;
+}
+.cell-pauses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cell-pauses li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  font-size: 13.5px;
+}
+.dbg-ctl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.dbg-ctl .btn {
+  padding: 0 8px;
+}
+.dbg-ctl .back {
+  min-height: 30px;
+  gap: 4px;
+  border-color: var(--line);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.dbg-ctl [aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.vars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.vars div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.vars dt {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.vars dd {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* a value that just changed flashes, unless motion is reduced */
+@media (prefers-reduced-motion: no-preference) {
+  .vars .changed {
+    animation: changed 900ms ease-out;
+  }
+}
+@keyframes changed {
+  from {
+    background: color-mix(in srgb, var(--focus) 28%, var(--surface));
+    border-color: var(--focus);
+  }
+}
+.dbg-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log {
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.log button {
+  display: block;
+  width: 100%;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-2);
+  font: 11.5px/1.45 var(--mono);
+  text-align: left;
+}
+.log button:hover {
+  background: var(--seg-bg);
+}
+.log button[aria-current="step"] {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+}
+.log button:active {
+  transform: none;
+}
+/* on wide screens the debugger fills the panel and only the log scrolls */
+@media (min-width: 1024px) {
+  .panel[data-show="step"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel[data-show="step"] .dbg {
+    flex: 1;
+    min-height: 0;
+  }
+  .panel[data-show="step"] .log-box {
+    flex: 1;
+    min-height: 0;
+  }
+  .panel[data-show="step"] .log {
+    flex: 1;
+    min-height: 48px;
+    max-height: none;
+  }
+}
+/* Step through's tooltip has a button, so it takes the pointer */
+.tip.interactive {
+  pointer-events: auto;
+}
+.tip-btn {
+  margin-top: 6px;
+  min-height: 30px;
+  border-color: var(--tip-ink);
+  background: transparent;
+  color: var(--tip-ink);
+  font-size: 12.5px;
+}
+.tip-key {
+  font-size: 11.5px;
 }
 
 /* ---------- random map settings ---------- */

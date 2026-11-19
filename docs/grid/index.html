@@ -48,7 +48,7 @@
           <p>The same searches on a small hilly grid, where you can see every cell they look at. Every step costs 1 plus any climb.</p>
         </div>
 
-        <section class="step" id="setup" aria-labelledby="setupH">
+        <section class="step compare-only" id="setup" aria-labelledby="setupH">
           <h2 id="setupH"><span class="num" aria-hidden="true">1</span>Set up the board</h2>
           <div class="board-row">
             <label class="field-label" for="map">Map</label>
@@ -113,26 +113,51 @@
           </details>
         </section>
 
-        <section class="step step-only" aria-labelledby="queueH" hidden>
-          <h2 id="queueH"><span class="num" aria-hidden="true">2</span>The queue</h2>
-          <div class="seg algo-seg" role="group" aria-label="Algorithm">
-            <button type="button" data-algo="bfs" aria-pressed="false">BFS</button>
-            <button type="button" data-algo="ucs" aria-pressed="false">Dijkstra</button>
-            <button type="button" data-algo="astar" aria-pressed="true">A*</button>
+        <section class="dbg step-only" id="dbg" aria-labelledby="dbgH" hidden>
+          <h2 id="dbgH" class="visually-hidden">Step through, one line at a time</h2>
+          <div class="dbg-row">
+            <div class="seg algo-seg" role="group" aria-label="Algorithm">
+              <button type="button" data-algo="bfs" aria-pressed="false">BFS</button>
+              <button type="button" data-algo="ucs" aria-pressed="false">Dijkstra</button>
+              <button type="button" data-algo="astar" aria-pressed="true">A*</button>
+            </div>
+            <div class="pauses">
+              <button type="button" class="btn" id="pauseBtn" aria-controls="pausePanel">Pause points <span class="pause-n mono" id="pauseN"></span></button>
+              <fieldset class="pop" id="pausePanel" hidden>
+                <legend>Continue stops when</legend>
+                <label class="lay"><input type="checkbox" data-pause="goal" checked />the goal is popped</label>
+                <label class="lay"><input type="checkbox" data-pause="stale" />a stale copy is popped</label>
+                <label class="lay"><input type="checkbox" data-pause="closedNb" />a neighbour is skipped as closed</label>
+                <label class="lay"><input type="checkbox" data-pause="improved" />a cell gets a cheaper g</label>
+                <ul class="cell-pauses" id="cellPauses"></ul>
+                <p class="tiny">To pause on a cell, point at it on the map and press Pause on this cell in its tooltip, or focus the map, centre the cell and press P.</p>
+              </fieldset>
+            </div>
           </div>
-          <p class="mono dim step-count" id="stepCount"></p>
-          <p class="step-sentence" id="stepSentence" aria-live="polite"></p>
-          <p class="dim small" id="qKind"></p>
-          <table class="queue" id="queue">
-            <thead><tr><th scope="col">#</th><th scope="col">Cell</th><th scope="col" class="num">g</th><th scope="col" class="num">h</th><th scope="col" class="num">f</th><th scope="col"><span class="visually-hidden">Note</span></th></tr></thead>
-            <tbody id="qBody"></tbody>
-          </table>
-          <p class="small dim" id="qNote"></p>
-        </section>
-
-        <section class="step step-only" aria-labelledby="codeH" hidden>
-          <h2 id="codeH"><span class="num" aria-hidden="true">3</span>The code</h2>
-          <pre class="code" id="code" aria-label="Pseudocode, with the lines this step runs highlighted"></pre>
+          <div class="dbg-ctl" role="group" aria-label="Run the search">
+            <button type="button" class="btn" id="dbgLine" title="Run one line of the code">Step line</button>
+            <button type="button" class="btn" id="dbgExp" title="Run to the next node closed">Step expansion</button>
+            <button type="button" class="btn primary" id="dbgCont" title="Run to the next pause point">Continue</button>
+            <button type="button" class="btn back" id="dbgLineBack" aria-label="Step line back" title="Back one line"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5" /></svg>Line</button>
+            <button type="button" class="btn back" id="dbgExpBack" aria-label="Step expansion back" title="Back to the node closed before"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 8l5 5M13 3 8 8l5 5" /></svg>Expansion</button>
+            <button type="button" class="btn back" id="dbgContBack" aria-label="Continue back" title="Back to the previous pause point"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v10M13 3 8 8l5 5" /></svg>Continue</button>
+          </div>
+          <pre class="code" id="code" aria-label="Pseudocode; the arrow marks the line that just ran"></pre>
+          <dl class="vars" id="vars"></dl>
+          <div class="dbg-queue">
+            <div class="q-head">
+              <h3>Queue <button type="button" class="qtip" id="qTip" aria-label="Why a cell can be in the queue twice" data-tip="">?</button></h3>
+              <span class="dim" id="qKind"></span>
+            </div>
+            <table class="queue" id="queue">
+              <thead><tr><th scope="col">#</th><th scope="col">Cell</th><th scope="col" class="num">g</th><th scope="col" class="num">h</th><th scope="col" class="num">f</th><th scope="col"><span class="visually-hidden">Note</span></th></tr></thead>
+              <tbody id="qBody"></tbody>
+            </table>
+          </div>
+          <div class="log-box">
+            <h3>Log</h3>
+            <ol class="log" id="log" aria-label="Event log: one line for each line of code run. Choose a line to go back to it."></ol>
+          </div>
         </section>
       </div>
 
@@ -179,7 +204,8 @@
               <ul class="legend step-only" hidden>
                 <li><i class="lg-dot"></i>Expanded</li>
                 <li><i class="lg-ring"></i>In the queue</li>
-                <li><i class="lg-now"></i>Expanding now</li>
+                <li><i class="lg-now"></i>Being expanded</li>
+                <li><i class="lg-nb"></i>Neighbour being checked</li>
                 <li><i class="lg-ramp"></i>Elevation 0 to 9</li>
               </ul>
             </fieldset>
@@ -228,6 +254,7 @@
     <script src="../terrain.js?v=32"></script>
     <script src="../shared/timing.js?v=32"></script>
     <script src="../runs.js?v=32"></script>
+    <script src="../debug.js?v=32"></script>
     <script src="../generate.js?v=32"></script>
     <script src="../shared/view.js?v=32"></script>
     <script src="../shared/labels.js?v=32"></script>

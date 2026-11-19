@@ -9,7 +9,9 @@
 //   - nothing in the panel is wider than the panel
 //   - on Adelaide, step 1 and the first result card show without scrolling
 //     the panel, and the welcome card shows on the first visit only
-//   - on the grid, step 1 shows without scrolling the panel
+//   - on the grid, step 1 shows without scrolling the panel; in Step through
+//     the debugger fills the panel, its variables and queue show in full,
+//     and the log, which scrolls, is at least 60 px tall
 // and saves a screenshot of each (reduced motion, so the replay shows its end).
 //
 // Serve docs/ first (python -m http.server 8000 --directory docs), then:
@@ -31,7 +33,7 @@ const PAGES = [
   Object.assign({ name: "adelaide", path: "?return", welcome: false }, ADELAIDE),
   Object.assign({ name: "grid-2d", path: "grid/?a", hash: "view=2d&" }, GRID),
   Object.assign({ name: "grid-3d", path: "grid/?b", hash: "view=3d&" }, GRID),
-  Object.assign({ name: "grid-step", path: "grid/?c", hash: "mode=step&" }, GRID),
+  Object.assign({ name: "grid-step", path: "grid/?c", hash: "mode=step&" }, GRID, { must: ["#vars", "#queue"] }),
 ];
 
 // Runs in the page; returns a list of problems. must: what has to show without scrolling the panel.
@@ -47,6 +49,9 @@ const CHECK = (must) => `(() => {
   const ms = getComputedStyle(map), cs = getComputedStyle(map.querySelector("canvas"));
   if (ms.borderTopLeftRadius !== "16px" || cs.borderTopLeftRadius !== "15px" || ms.overflow !== "visible") bad.push("the map corners are not rounded on the canvas, or the map clips");
   if (panel.scrollWidth > panel.clientWidth) bad.push("something in the panel is wider than it");
+  if (getComputedStyle(panel).overflowY === "hidden" && panel.scrollHeight > panel.clientHeight + 1) bad.push("the panel cuts off " + (panel.scrollHeight - panel.clientHeight) + " px");
+  const log = document.getElementById("log");
+  if (log && log.offsetParent && log.clientHeight < 60) bad.push("the log is only " + log.clientHeight + " px tall");
   for (const sel of ${JSON.stringify(must)}) if (r(document.querySelector(sel)).bottom > p.bottom) bad.push(sel + " needs the panel scrolled to see it");
   return bad;
 })()`;

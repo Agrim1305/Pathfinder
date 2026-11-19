@@ -13,12 +13,6 @@
   const PAINT = ["creek", "raise", "lower"]; // editing tools, Grid 2D only
   const POSE_3D = { th: -0.62, tilt: 0.98 };
   const OVERLAY = { bfs: "bfs", ucs: "skipped", astar: "astar" }; // map colour for each algorithm
-  // Pseudocode for Step through; the lines a step runs are highlighted.
-  const CODE = {
-    bfs: ["queue.push(start)", "while queue is not empty:", "  node = queue.pop_front()", "  if node is goal: return path", "  if node in closed: continue", "  closed.add(node)", "  for n in neighbours(node):", "    if n not in closed:", "      queue.push(n)", "return no route"],
-    ucs: ["heap.push(start, priority 0)", "while heap is not empty:", "  node = heap.pop_min()", "  if node is goal: return path", "  if node in closed: continue", "  closed.add(node)", "  for n in neighbours(node):", "    if n not in closed:", "      heap.push(n, g + cost(node, n))", "return no route"],
-    astar: ["heap.push(start, priority h(start))", "while heap is not empty:", "  node = heap.pop_min()", "  if node is goal: return path", "  if node in closed: continue", "  closed.add(node)", "  for n in neighbours(node):", "    if n not in closed:", "      heap.push(n, g + cost(node, n) + h(n))", "return no route"],
-  };
   const QUEUE_KIND = {
     bfs: "First in, first out: cells leave in the order they joined.",
     ucs: "Binary min-heap, ordered by g, the cost so far.",
@@ -42,12 +36,14 @@
     layers: { explored: true, skipped: false, bfs: true, best: true, numbers: false },
     t: 0, playing: false, last: 0, speed: 1, // speed: the timeline's control, 1 is the normal pace
     hover: null, focus: null,
+    // Step through's pause points: where Continue stops (cells are "r,c")
+    pauses: { goal: true, stale: false, closedNb: false, improved: false, cells: new Set() },
     random: Gen.settings(), // seed, size, creeks and hills for map=random
     mode: "compare", algo: "astar", view: "2d", styleChoice: "auto", style: "terrain", fromStyle: "terrain", fadeStart: 0, fadeMs: THEME_FADE_MS,
   };
   let R = null, terrain = null, terrainKey = "", labels = [], view = null, lastHash = "", tl = null;
   let camKey = "", moving = false, settle = 0; // whether the camera is moving, for the lighter 3D surface
-  let queueCache = { R: null, algo: "", k: -1, counts: null }, stepShown = "";
+  let dbg = { R: null, algo: "" }; // Step through's recorded lines, for the current run and algorithm
 
   const rows = () => S.grid.length, cols = () => S.grid[0].length;
   const same = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -55,9 +51,10 @@
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
   // ---------- timeline: one clock for the search, the routes and the marker ----------
-  // Compare runs as long as the longest search; Step through as long as the chosen one.
+  // Compare steps through the nodes taken off the queue and runs as long as
+  // the longest search; Step through steps through the chosen search's lines.
   function timing() {
-    const N = S.mode === "step" ? R[S.algo].nodes : R.longest, stepMs = Math.max(8, Math.min(60, 5000 / N)), searchEnd = N * stepMs;
+    const N = S.mode === "step" ? debugRun().events.length - 1 : R.longest, stepMs = Math.max(8, Math.min(60, 5000 / N)), searchEnd = N * stepMs;
     return { N, stepMs, searchEnd, total: searchEnd + DRAW_MS + WALK_MS };
   }
   const stepAt = (t) => Math.min(timing().N, Math.floor(t / timing().stepMs + 1e-9));
@@ -349,13 +346,22 @@
       }, 150);
     }
     const after = S.t - tm.searchEnd;
+    let k = stepAt(S.t), kf = Math.min(tm.N, S.t / tm.stepMs), step = null, debug = null;
+    if (S.mode === "step") {
+      // in Step through the timeline counts lines; the board shows the state after that line
+      const st = debugRun().replay.to(k);
+      k = kf = st.pops;
+      step = { algo: S.algo, queue: queueCounts(st) };
+      const cur = st.cur && st.cur.node;
+      debug = { cur, nb: st.nb, arrow: st.nb ? [cur, st.nb.n] : st.cur && st.cur.parent ? [st.cur.parent, cur] : null };
+    }
     Board.draw(view, {
       moving: moving && view.cam.tilt > 1e-3,
       terrain, grid: S.grid, R, labels, start: S.start, end: S.end,
-      k: stepAt(S.t), kf: Math.min(tm.N, S.t / tm.stepMs), rise: !reduce, routeFrac: clamp01(after / DRAW_MS), walkFrac: clamp01((after - DRAW_MS) / WALK_MS),
+      k, kf, rise: !reduce, routeFrac: clamp01(after / DRAW_MS), walkFrac: clamp01((after - DRAW_MS) / WALK_MS),
       style: S.style, fromStyle: S.fromStyle, fade,
       layers: S.layers, hover: S.hover, focus: S.focus,
-      step: S.mode === "step" ? { algo: S.algo, queue: queueAt(stepAt(S.t)) } : null,
+      step, debug,
       controls: MapLabels.controlBoxes(view.canvas, document.querySelectorAll("#mapbox .map-tl > *, #mapbox .map-tr > *, #mapbox .map-bottom > *")),
     });
     if (S.hover || S.focus) placeTip();
@@ -399,67 +405,124 @@
     $("styleBtn").setAttribute("aria-expanded", String(open));
   }
 
-  // ---------- Step through ----------
-  function queueAt(k) {
-    const c = queueCache;
-    if (c.R !== R || c.algo !== S.algo || c.k !== k) queueCache = { R, algo: S.algo, k, counts: Runs.frontierAt(R[S.algo], S.grid, S.start, k) };
-    return queueCache.counts;
+  // ---------- Step through: a debugger, one line of the code at a time (../debug.js) ----------
+  function debugRun() {
+    if (dbg.R !== R || dbg.algo !== S.algo) {
+      const events = Debug.build(S.algo, S.grid, S.start, S.end);
+      dbg = { R, algo: S.algo, events, replay: new Debug.Replay(events, rows(), cols()), at: -1, logN: 0, flash: false };
+      $("log").replaceChildren();
+    }
+    return dbg;
   }
-  const cellName = ([r, c]) => `(${r}, ${c})`;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // copies of each cell waiting in the queue, for the rings on the map
+  function queueCounts(st) {
+    const counts = new Int32Array(rows() * cols());
+    for (const e of st.q) counts[e.node[0] * cols() + e.node[1]]++;
+    return counts;
+  }
+  const cellName = ([r, c]) => `(${r},${c})`;
+  const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-  function renderStep(k) {
-    const run = R[S.algo], N = run.nodes, key = [R.longest, run.nodes, S.algo, k, S.start, S.end].join();
-    if (key === stepShown && R === queueCache.R) return;
-    stepShown = key;
-    const t = k ? run.trace[k - 1] : null, cost = S.algo !== "bfs";
-    let cells = 0;
-    for (let i = 0; i < k; i++) if (!run.trace[i].stale) cells++;
-    $("stepCount").textContent = `Step ${fmt(k)} of ${fmt(N)} nodes taken off the queue (includes stale). ${plural(cells, "distinct cell", "distinct cells")} so far.`;
-    let sentence;
-    if (!t) sentence = `The queue holds only the start, ${cellName(S.start)}. Press Next to take it out.`;
-    else if (t.goal) sentence = `Took the flag, ${cellName(t.node)}, off the queue${cost ? ` with g ${t.g}` : ""}. The search is done: the route ${cost ? `costs ${run.cost}` : `takes ${run.steps} steps`}.`;
-    else if (t.stale) sentence = `Took ${cellName(t.node)} off the queue, but it was already closed. This copy is stale, so it is skipped.`;
-    else sentence = `Expanded ${cellName(t.node)}${cost ? ` with g ${t.g}` : ""}. Pushed ${plural(t.pushed, "neighbour", "neighbours")}, skipped ${t.skipped} already closed.`;
-    if (k === N && !run.path) sentence = "The queue is empty and the flag was never reached, so there is no route.";
-    $("stepSentence").textContent = sentence;
-
-    // the queue after this step, front first, with the next real expansion marked
-    const hStart = Math.abs(S.start[0] - S.end[0]) + Math.abs(S.start[1] - S.end[1]);
-    const entries = t ? t.queue : [{ node: S.start, g: 0, f: S.algo === "astar" ? hStart : 0, stale: false }];
-    const size = t ? t.frontier : 1, seen = new Set();
-    let next = false;
-    const rows = entries.map((q, i) => {
-      const id = String(q.node);
-      let tag = "";
-      if (q.stale) tag = "stale";
-      else if (seen.has(id)) tag = "duplicate";
-      else if (!next && !(t && t.goal)) (tag = "next out"), (next = true); // nothing comes out after the flag
-      seen.add(id);
-      const h = S.algo === "astar" ? q.f - q.g : 0;
-      return `<tr${tag === "next out" ? ' class="next"' : ""}><td>${i + 1}</td><td>${cellName(q.node)}</td><td class="num">${q.g}</td><td class="num">${h}</td><td class="num"><b>${q.f}</b></td><td class="tag">${tag}</td></tr>`;
+  function renderDebug(i) {
+    const d = debugRun();
+    if (d.at === i) return;
+    d.at = i;
+    const st = d.replay.to(i), e = d.events[i], run = R[S.algo], cost = S.algo !== "bfs", E = d.events.length;
+    // the code, with an arrow at the line that just ran
+    const now = Debug.LINE[e.type];
+    $("code").innerHTML = Debug.CODE[S.algo].map((line, n) => `<span class="ln${n === now ? " now" : ""}">${esc(line)}</span>`).join("");
+    // the variables; a value that changes flashes briefly
+    const c = st.cur, nb = st.nb, none = "none", unused = "not used";
+    const vals = [
+      ["node", c ? cellName(c.node) : none],
+      ["parent", c && c.parent ? cellName(c.parent) : none],
+      ["queue size", fmt(st.q.length)],
+      ["g", !c ? none : cost ? c.g : unused],
+      ["h", !c ? none : S.algo === "astar" ? c.h : unused],
+      ["f", !c ? none : cost ? c.f : unused],
+      ["neighbour", nb ? cellName(nb.n) : none],
+      ["its new g", !nb ? none : nb.closed ? "skipped" : !nb.entry ? "pending" : cost ? nb.entry.g : unused],
+      ["closed size", fmt(st.nClosed)],
+    ];
+    const box = $("vars");
+    if (!box.children.length) box.innerHTML = vals.map(([name]) => `<div><dt>${name}</dt><dd class="mono"></dd></div>`).join("");
+    vals.forEach(([, v], n) => {
+      const item = box.children[n], dd = item.lastElementChild, text = String(v);
+      if (dd.textContent === text) return;
+      dd.textContent = text;
+      if (!d.flash) return;
+      item.classList.remove("changed");
+      void item.offsetWidth; // restart the flash
+      item.classList.add("changed");
     });
-    if (!size) rows.push('<tr><td colspan="6" class="tag">The queue is empty.</td></tr>');
-    else if (size > entries.length) rows.push(`<tr><td colspan="6" class="tag">and ${fmt(size - entries.length)} more in the queue</td></tr>`);
-    $("qBody").innerHTML = rows.join("");
+    d.flash = true;
+    // the queue, front first: the node just popped struck out, the entry just pushed highlighted
+    const SHOW = 5, out = [], h = (q) => (S.algo === "astar" ? q.h : 0);
+    const row = (cls, num, q, tag) => `<tr class="${cls}"><td>${num}</td><td>${cellName(q.node)}</td><td class="num">${q.g}</td><td class="num h">${h(q)}</td><td class="num"><b>${q.f}</b></td><td class="tag">${tag}</td></tr>`;
+    if (c && e.type !== "empty") out.push(row("popped", "out", c, e.type === "goal" && e.hit ? "the flag" : "just popped"));
+    let next = (e.type === "goal" && e.hit) || e.type === "empty"; // nothing comes out once the search stops
+    st.q.forEach((q, n) => {
+      const pushed = q === st.pushed;
+      if (n >= SHOW && !pushed) return;
+      if (n >= SHOW && pushed) out.push(`<tr><td colspan="6" class="tag">&hellip;</td></tr>`);
+      const stale = st.isClosed(q.node);
+      let tag = stale ? "stale" : "";
+      if (!stale && !next) (next = true), (tag = "next out");
+      if (pushed) tag = tag ? "just pushed, " + tag : "just pushed";
+      out.push(row(pushed ? "pushed" : tag === "next out" ? "next" : "", n + 1, q, tag));
+    });
+    if (!st.q.length) out.push('<tr><td colspan="6" class="tag">The queue is empty.</td></tr>');
+    else if (st.q.length > SHOW) out.push(`<tr><td colspan="6" class="tag">${fmt(st.q.length)} in the queue in all</td></tr>`);
+    $("qBody").innerHTML = out.join("");
     $("queue").classList.toggle("no-cost", !cost);
-    $("qKind").textContent = QUEUE_KIND[S.algo];
-    $("qNote").textContent = QUEUE_NOTE[S.algo];
-
-    // the pseudocode, with the lines this step runs highlighted
-    const on = !t ? [0] : k === N && !run.path ? [9] : t.goal ? [2, 3] : t.stale ? [2, 4] : [2, 5, 6, 7].concat(t.pushed ? [8] : []);
-    const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    $("code").innerHTML = CODE[S.algo].map((line, i) => (on.includes(i) ? `<mark class="ln">${esc(line)}</mark>` : `<span class="ln">${esc(line)}</span>`)).join("");
+    $("queue").classList.toggle("no-h", S.algo === "ucs");
+    // the log: one sentence for each line run so far, kept scrolled to the latest
+    const log = $("log");
+    if (d.logN > i + 1) {
+      while (d.logN > i + 1) log.lastElementChild.remove(), d.logN--;
+    }
+    const frag = document.createDocumentFragment();
+    for (; d.logN < i + 1; d.logN++) {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      b.dataset.i = d.logN;
+      b.textContent = Debug.sentence(S.algo, d.events[d.logN], run);
+      li.appendChild(b);
+      frag.appendChild(li);
+    }
+    log.appendChild(frag);
+    const was = log.querySelector('[aria-current="step"]');
+    if (was) was.removeAttribute("aria-current");
+    log.lastElementChild.firstChild.setAttribute("aria-current", "step");
+    log.scrollTop = log.scrollHeight;
+    // the controls at either end
+    for (const [id, at] of [["dbgLineBack", 0], ["dbgExpBack", 0], ["dbgContBack", 0], ["dbgLine", E - 1], ["dbgExp", E - 1], ["dbgCont", E - 1]]) $(id).setAttribute("aria-disabled", String(i === at));
   }
 
-  // Keep the step number when the timeline changes length (mode or algorithm).
+  function renderPauses() {
+    const p = S.pauses, n = Debug.PAUSES.filter((k) => p[k]).length + p.cells.size;
+    $("pauseN").textContent = n ? String(n) : "";
+    document.querySelectorAll("[data-pause]").forEach((b) => (b.checked = p[b.dataset.pause]));
+    $("cellPauses").innerHTML = [...p.cells].map((k) => `<li><span>a step on cell (${k})</span><button type="button" class="btn sq" data-unpause="${k}" aria-label="Remove the pause on cell (${k})">&times;</button></li>`).join("");
+  }
+  function togglePause(cell) {
+    const k = cell.join(","), cells = S.pauses.cells;
+    if (cells.has(k)) cells.delete(k);
+    else cells.add(k);
+    renderPauses();
+    renderTip();
+  }
+
+  // Keep the place when switching between Compare and Step through, or
+  // between searches: count the nodes taken off the queue so far.
   function keepStep(change) {
     const before = timing(), k = stepAt(S.t), done = S.t >= before.total;
+    const pops = S.mode === "step" ? debugRun().replay.to(k).pops : k;
     change();
     const tm = timing();
     S.playing = false;
-    S.t = done ? tm.total : Math.min(k, tm.N) * tm.stepMs;
-    stepShown = "";
+    const at = S.mode === "step" ? Debug.eventOfPop(debugRun().events, Math.min(pops, R[S.algo].nodes)) : Math.min(pops, tm.N);
+    S.t = done ? tm.total : at * tm.stepMs;
   }
 
   function renderMode() {
@@ -467,6 +530,9 @@
     document.querySelectorAll(".step-only").forEach((el) => (el.hidden = !step));
     document.querySelectorAll(".compare-only").forEach((el) => (el.hidden = step));
     document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
+    $("panel").dataset.show = S.mode; // the debugger fills the panel in Step through
+    $("tip").classList.toggle("interactive", step);
+    renderTip();
     document.querySelectorAll("[data-cam]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cam === S.view)));
     document.querySelectorAll("[data-algo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.algo === S.algo)));
     $("mapbox").parentElement.style.setProperty("--ov-run", T.STYLES[S.style].overlay[OVERLAY[S.algo]]);
@@ -545,9 +611,14 @@
   }
 
   function renderTimeline() {
-    const tm = timing(), k = stepAt(S.t);
-    tl(k, tm.N, S.playing ? "playing" : S.t >= tm.total ? "done" : "paused", `Step ${fmt(k)} of ${fmt(tm.N)}`);
-    if (S.mode === "step") renderStep(k);
+    const tm = timing(), k = stepAt(S.t), state = S.playing ? "playing" : S.t >= tm.total ? "done" : "paused";
+    if (S.mode === "step") {
+      // the scrubber moves a line at a time; the label still counts nodes taken off the queue
+      tl(k, tm.N, state, `Step ${fmt(debugRun().replay.to(k).pops)} of ${fmt(R[S.algo].nodes)}`);
+      renderDebug(k);
+      $("qKind").textContent = QUEUE_KIND[S.algo];
+      $("qTip").dataset.tip = QUEUE_NOTE[S.algo];
+    } else tl(k, tm.N, state, `Step ${fmt(k)} of ${fmt(tm.N)}`);
     const cur = $("cursor");
     if (cur) cur.setAttribute("x1", ((k / tm.N) * 600).toFixed(1)), cur.setAttribute("x2", ((k / tm.N) * 600).toFixed(1));
   }
@@ -581,13 +652,22 @@
   function renderTip() {
     const cell = S.hover || S.focus, tip = $("tip");
     tip.hidden = !cell;
-    if (cell) tip.innerHTML = tipText(cell).map((l, i) => (i ? `<span class="mono">${l}</span>` : `<b>${l}</b>`)).join("");
+    if (!cell) return;
+    let html = tipText(cell).map((l, i) => (i ? `<span class="mono">${l}</span>` : `<b>${l}</b>`)).join("");
+    // Step through: pause the debugger whenever this cell is pushed or popped
+    if (S.mode === "step" && dry(cell)) {
+      const on = S.pauses.cells.has(cell.join(","));
+      html += `<button type="button" class="btn tip-btn" data-cellpause="${cell.join(",")}">${on ? "Remove the pause here" : "Pause on this cell"}</button>`;
+      if (cell === S.focus && !S.hover) html += `<span class="tip-key">or press P</span>`;
+    }
+    tip.innerHTML = html;
   }
   function placeTip() {
     const cell = S.hover || S.focus, tip = $("tip");
     if (!cell || tip.hidden) return;
     const [X, Y] = view.P(cell[1] + 1, cell[0], terrain.heightAt(cell[1] + 1, cell[0]) * terrain.zScale);
-    const x = Math.min(view.W - tip.offsetWidth - 8, Math.max(8, X + 6)), y = Math.min(view.H - tip.offsetHeight - 8, Math.max(8, Y));
+    // in Step through the tooltip overlaps the cell's edge, so the pointer can reach its button
+    const x = Math.min(view.W - tip.offsetWidth - 8, Math.max(8, X + (S.mode === "step" ? -6 : 6))), y = Math.min(view.H - tip.offsetHeight - 8, Math.max(8, Y));
     tip.style.transform = `translate(${x}px, ${y}px)`;
   }
 
@@ -673,6 +753,44 @@
     document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
     document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.cam, false)));
     document.querySelectorAll("[data-algo]").forEach((b) => b.addEventListener("click", () => setAlgo(b.dataset.algo)));
+    // the debugger: a line, an expansion or to the next pause point, forward or back
+    const go = (move) => () => {
+      const d = debugRun(), i = stepAt(S.t), j = move(d.events, i);
+      S.playing = false;
+      seekStep(j);
+    };
+    for (const [id, move] of [
+      ["dbgLine", (E, i) => Debug.line(E, i, 1)], ["dbgLineBack", (E, i) => Debug.line(E, i, -1)],
+      ["dbgExp", (E, i) => Debug.expansion(E, i, 1)], ["dbgExpBack", (E, i) => Debug.expansion(E, i, -1)],
+      ["dbgCont", (E, i) => Debug.cont(E, i, 1, S.pauses)], ["dbgContBack", (E, i) => Debug.cont(E, i, -1, S.pauses)],
+    ]) {
+      const b = $(id), run = go(move);
+      b.addEventListener("click", () => b.getAttribute("aria-disabled") !== "true" && run());
+    }
+    $("log").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-i]");
+      if (!b) return;
+      S.playing = false;
+      seekStep(Number(b.dataset.i));
+    });
+    UI.popover($("pauseBtn"), $("pausePanel"));
+    document.querySelectorAll("[data-pause]").forEach((b) => b.addEventListener("change", () => ((S.pauses[b.dataset.pause] = b.checked), renderPauses())));
+    $("cellPauses").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-unpause]");
+      if (b) togglePause(b.dataset.unpause.split(",").map(Number));
+    });
+    $("tip").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cellpause]");
+      if (b) togglePause(b.dataset.cellpause.split(",").map(Number));
+    });
+    // the pointer can move from a cell onto its tooltip (Step through) without losing it
+    $("tip").addEventListener("pointerleave", (e) => {
+      if (e.relatedTarget === $("cv")) return;
+      S.hover = null;
+      renderTip();
+      view.kick();
+    });
+    renderPauses();
     $("styleBtn").addEventListener("click", () => openStyles($("styleMenu").hidden));
     $("styleMenu").addEventListener("click", (e) => {
       const b = e.target.closest("[data-style]");
@@ -703,7 +821,8 @@
       renderTip();
       view.kick();
     });
-    cv.addEventListener("pointerleave", () => {
+    cv.addEventListener("pointerleave", (e) => {
+      if (S.mode === "step" && $("tip").contains(e.relatedTarget)) return;
       S.hover = null;
       renderTip();
       view.kick();
@@ -712,7 +831,7 @@
       if ((e.key === "Enter" || e.key === " ") && S.focus) {
         e.preventDefault();
         apply(S.focus, { done: new Set() });
-      }
+      } else if ((e.key === "p" || e.key === "P") && S.mode === "step" && S.focus && dry(S.focus)) togglePause(S.focus);
     });
     cv.addEventListener("focus", () => view.kick());
     cv.addEventListener("blur", () => view.kick());

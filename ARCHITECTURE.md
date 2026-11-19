@@ -124,9 +124,27 @@ neighbours it pushed or skipped, the queue size and the next few entries in the 
 only reads the search's state, and `tests/test_trace.js` checks that every map and algorithm
 gives the same path, cost, visit order and node count with the trace on and off. `runs.js`
 turns the traces into what the page shows: costs, nodes taken off the queue (stale ones
-included) and distinct cells, the cells A\* skipped, the headline, and `frontierAt()`, which
-rebuilds the whole queue at any step by replaying the trace. `tests/test_layers.js` checks
-these numbers, including the queue size at every step.
+included) and distinct cells, the cells A\* skipped and the headline. `tests/test_layers.js`
+checks these numbers.
+
+### Step through: the debugger, `docs/debug.js`
+
+The trace has one entry per node taken off the queue; the debugger needs one per line of
+pseudocode. `build()` records the search as line events in the order `search()` runs them:
+push the start, then for each node popped the goal check, the stale check, the close, and for
+each neighbour the closed check and, if it is open, the push, with the same neighbour order,
+step costs, heuristic and (priority, counter) ordering. The queue is kept as a sorted list;
+with unique counters its order is exactly the order the heap pops in. `Replay` rebuilds the
+state after any line (queue, closed set, node, neighbour) by applying the events from the
+start, so going back is exact rather than undone. A line, an expansion (the next close) and
+Continue (the next event a pause point matches) are searches through the events, forward or
+back. `tests/test_debug.js` checks, on every bundled map and all three searches, that the
+events pop the same nodes as the trace, stale and goal alike, push and skip the same
+neighbours, and that after every line the queue and closed sizes match it, the queue's first
+entries too; that forward then back gives an identical state; and that on Detour each pause
+point stops at exactly the events worked out independently from the trace. In Step through
+the timeline counts lines, and the map rings the node being expanded, outlines the neighbour
+being checked and draws an arrow from parent to child.
 
 ### Random maps: `docs/generate.js`
 

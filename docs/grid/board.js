@@ -207,7 +207,7 @@
       }
       ctx.fillStyle = runCol;
       ctx.fill();
-      if (kA < A.nodes || (s.step && kA === A.nodes && s.routeFrac === 0)) {
+      if (!s.debug && (kA < A.nodes || (s.step && kA === A.nodes && s.routeFrac === 0))) {
         // the cell being expanded now
         const [X, Y] = centre(A.trace[kA - 1].node, 0.02), r = Math.max(7, cellPx * 0.3);
         ctx.beginPath();
@@ -215,6 +215,53 @@
         ctx.lineWidth = 3;
         ctx.strokeStyle = runCol;
         ctx.stroke();
+      }
+    }
+
+    // Step through's debugger: the node being expanded ringed, the neighbour
+    // being checked outlined (dashed when it is already closed), and an arrow
+    // from parent to child. Each has a halo in the stage colour.
+    if (s.debug) {
+      const d = s.debug, ringR = Math.max(8, cellPx * 0.34);
+      const halo = (draw, width) => {
+        draw();
+        ctx.lineWidth = width + 3;
+        ctx.strokeStyle = stage;
+        ctx.stroke();
+        draw();
+        ctx.lineWidth = width;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+      };
+      if (d.arrow && d.arrow[0] && d.arrow[1]) {
+        const [ax, ay] = centre(d.arrow[0], 0.03), [bx, by] = centre(d.arrow[1], 0.03), len = Math.hypot(bx - ax, by - ay) || 1;
+        const ux = (bx - ax) / len, uy = (by - ay) / len, gap = Math.min(ringR, len / 3);
+        const sx0 = ax + ux * gap, sy0 = ay + uy * gap, tx = bx - ux * gap, ty = by - uy * gap, head = Math.min(9, len / 3);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        halo(() => {
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.lineTo(tx, ty);
+          ctx.moveTo(tx - ux * head - uy * head * 0.6, ty - uy * head + ux * head * 0.6);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(tx - ux * head + uy * head * 0.6, ty - uy * head - ux * head * 0.6);
+        }, 2.2);
+      }
+      if (d.nb) {
+        ctx.setLineDash(d.nb.closed ? [4, 3] : []);
+        halo(() => {
+          ctx.beginPath();
+          quad(d.nb.n[0], d.nb.n[1], 0.06);
+        }, 2.2);
+        ctx.setLineDash([]);
+      }
+      if (d.cur) {
+        const [X, Y] = centre(d.cur, 0.02);
+        halo(() => {
+          ctx.beginPath();
+          ctx.ellipse(X, Y, ringR, ringR * flat, 0, 0, 2 * Math.PI);
+        }, 3);
       }
     }
 
