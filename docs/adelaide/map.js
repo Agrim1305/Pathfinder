@@ -150,6 +150,7 @@
     }
     startPick(which, button) {
       if (this.picking === which) return this.stopPick(true);
+      this.sheet.to('peek'); // on a phone, out of the way of the map
       this.picking = which;
       this.pickButton = button;
       this.note = '';
@@ -287,6 +288,7 @@
     }
     tour() {
       if (this.reduce) return; // no tour under reduced motion
+      if (this.sheet.phone()) this.sheet.to('half'); // the steps are in the sheet on a phone
       const steps = [
         ['step1', 'Step 1: choose any two places here, or click the map.'],
         ['step2', 'Step 2: the three searches race. A* finishes first.'],
@@ -315,6 +317,8 @@
     // ---------- controls ----------
     bind() {
       const D = this.D;
+      // the panel on a phone: the timeline moves into it at half and full, and the map refits when it settles
+      this.sheet = UI.sheet($('panel'), $('sheetHandle'), { dock: $('timeline'), onChange: (snap) => this.sheetMoved(snap) });
       const box = (which, input, list) => UI.combobox(input, list, {
         search: (q) => X.search(q, this.entries),
         pick: (e) => {
@@ -398,14 +402,38 @@
       }
       this.shownK = -1; // the counts redraw on the next frame
       $('insight').textContent = X.insight(R);
+      // what the sheet shows at its lowest, on a phone
+      $('sheetSummary').textContent = R.A.path ? `${$('from').value} to ${$('to').value}: ${X.walkTime(R.A.dist)} on foot` : 'No walking route joins these two places.';
       view.kick();
     }
-    // Frame both routes and the two pins.
+    // Frame both routes and the two pins; on a phone, in the part of the map
+    // clear of its buttons and the sheet.
     fit(instant) {
       const D = this.D, R = this.res, pts = [];
+      if (!this.fitWide) this.fitWide = Object.assign({}, this.view.fitOpts);
+      const phone = UI.phoneFit($('map'), this.sheet.shown());
+      // a phone's strip of map is short, so let a long walk zoom further out
+      Object.assign(this.view.fitOpts, this.fitWide, phone, phone ? { kRange: [0.06, 2.2] } : {});
+      this.view.kRange = phone ? [0.06, 4] : [0.18, 4]; // and let a finger zoom out as far
       [R.al, R.bl].forEach((ln) => { if (ln) for (let i = 0; i < ln.pts.length; i += 2) pts.push(ln.pts[i], ln.pts[i + 1]); });
       [this.start, this.end].forEach((v) => pts.push(D.nx[v], D.ny[v]));
       this.view.fit(pts, instant);
+      this.fitTo = this.view.tween ? this.view.tween.to : Object.assign({}, this.view.cam); // where this fit leaves the camera
+    }
+    // On a phone, when the sheet settles at peek or half, frame the walk again
+    // in the map that still shows, unless a finger is on the map or the map has been moved
+    // by hand since the last fit (a new walk, Find routes or Fit fits again).
+    sheetMoved(snap) {
+      const v = this.view;
+      if (snap === 'full' || !this.sheet || !this.sheet.phone() || v.drag || v.pinch || v.grabbed || v.ptrs.size) return;
+      if (this.movedByHand()) return;
+      this.fit(false);
+    }
+    movedByHand() {
+      const v = this.view, to = this.fitTo;
+      if (!to) return false;
+      if (v.tween) return v.tween.to !== to; // a glide, a turn or a 2D/3D switch rather than our fit
+      return ['th', 'tilt', 'k', 'cx', 'cy'].some((k) => Math.abs(v.cam[k] - to[k]) > 1e-6 * (1 + Math.abs(to[k])));
     }
     colours() {
       const f = this.pal.t0 ? Math.min(1, (performance.now() - this.pal.t0) / 300) : 1;
@@ -575,7 +603,7 @@
         { x: sp[0] - 10, y: sp[1] - 10, w: 20, h: 20 },
         { x: ep[0] - 3, y: ep[1] - 36, w: 22, h: 38 },
         { x: W - 14 - tw(ATTR, F_ST), y: H - 22, w: tw(ATTR, F_ST) + 8, h: 18 },
-        ...MapLabels.controlBoxes(view.canvas, document.querySelectorAll('.map-tl > *, .map-tr > *, .map-bottom > *, .pick-chip, .now-chip, .welcome')),
+        ...MapLabels.controlBoxes(view.canvas, document.querySelectorAll('.map-tl > *, .map-tr > *, .map-bottom > *, .pick-chip, .now-chip, .welcome, .panel')),
       ];
       const items = [
         { txt: START, font: F_PIN, color: C.ink, candidates: [box(sp[0] + 13 + tw(START, F_PIN) / 2, sp[1], START, F_PIN, 15), box(sp[0] - 13 - tw(START, F_PIN) / 2, sp[1], START, F_PIN, 15)] },

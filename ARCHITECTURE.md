@@ -53,8 +53,21 @@ bumped on every change, so a browser never mixes a cached old file with a new on
 - **Layout, `layout.css`.** Both pages share one map-app layout: from 1024 px wide the map
   fills the left of the window, 16 px in from every edge, with a 400 px panel on the right
   that scrolls on its own, so the page never does. Over the map sit an info button, the
-  2D/3D switch, Layers, the timeline bar and the map buttons. `tools/check_layout.js`
-  checks the fit at 1440 x 900 and 1920 x 1080 for both pages.
+  2D/3D switch, Layers, the timeline bar and the map buttons. From 768 to 1023 px the map
+  sits above the panel. Below 768 px the panel becomes a bottom sheet over a full-screen
+  map, with the same content: `sheet()` in `ui.js` gives it three heights (a peek at the
+  handle and a one-line summary, half and full), follows a drag on the handle 1:1, carries a
+  flick on to the next height, and steps up on a tap or Enter. The sheet is fixed to the foot
+  of the screen at full height and slides with a transform, so moving it never lays the page
+  out again; the map's buttons ride just above it. At half and full the timeline moves into
+  the sheet under the summary, so nothing floats over the map (in Step through it drops its
+  step buttons there, since the debugger's sit just below). When the sheet settles at peek
+  or half the map refits the walk or the board into what still shows, unless a finger is on
+  the map or it has been moved by hand since the last fit. Every control is at least 44 px
+  there. `tools/check_layout.js` checks the fit at
+  1440 x 900, 1920 x 1080, 390 x 844 and 768 x 1024 for both pages, and
+  `tools/check_pages.js` drives the controls, the sheet included; both use
+  `tools/chrome.js` to run a fresh headless Chrome.
 - **Page controls, `ui.js`.** A search box with a list that follows the ARIA combobox
   pattern (arrows move through the matches, Enter picks, Escape puts the chosen value
   back), popovers that close on Escape or a click elsewhere, "?" toggletips whose bubble is
@@ -144,7 +157,9 @@ neighbours, and that after every line the queue and closed sizes match it, the q
 entries too; that forward then back gives an identical state; and that on Detour each pause
 point stops at exactly the events worked out independently from the trace. In Step through
 the timeline counts lines, and the map rings the node being expanded, outlines the neighbour
-being checked and draws an arrow from parent to child.
+being checked and draws an arrow from parent to child. A cell becomes a pause point from its tooltip's
+button, from P on the focused map, or on a touch screen from a long press (550 ms without
+moving), which also keeps the tap that ends it from moving a pin.
 
 ### Random maps: `docs/generate.js`
 
@@ -259,8 +274,7 @@ from the start. That distance comes from running the same search to that junctio
 `graph.js` is unchanged. A first visit shows a welcome card
 (remembered in localStorage); "Start with an example" plays the example walk and outlines
 each step for 1.5 s, except under reduced motion. `tools/check_layout.js` checks the fit
-in headless Chrome at 1440 x 900 and 1920 x 1080, in both themes, on a first and a return
-visit.
+in headless Chrome, in both themes, on a first and a return visit.
 `docs/adelaide/palette.js` holds the map's light and dark colours; the page fades between
 them with the theme. `docs/adelaide/index.html` forwards old links to the front page, and the
 front page sends old grid links (`#view=`, `#map=`) on to `grid/`.

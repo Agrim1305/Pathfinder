@@ -304,26 +304,187 @@
     cursor: default;
   }
 }
-/* Phones, until the bottom sheet: a taller map, the timeline on its own row
-   and the map buttons in two columns. */
+/* ---------- phones: the panel becomes a bottom sheet over the map ---------- */
+/* ui.js sheet() sets, on .app, --sheet-h (how much of the sheet shows: the
+   handle and summary at peek, half, or full), --sheet-full and --sheet-pad.
+   The sheet and the map's buttons slide with transforms, not layout. */
+.sheet-top {
+  display: none;
+}
 @media (max-width: 767px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .app {
+    --sheet-h: 110px;
+    --sheet-full: calc(100dvh - 140px);
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: block;
+  }
   .map {
-    height: max(480px, 72svh);
+    position: absolute;
+    inset: 0;
+    height: auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
   }
+  .map canvas,
+  .loading {
+    border-radius: 0;
+  }
+  /* fixed to the screen's foot (where .app ends), so its slid-away part never makes the page scroll */
+  .panel {
+    position: fixed;
+    z-index: 50;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--sheet-full);
+    padding-bottom: var(--sheet-pad, 0px); /* the part below the screen, so the end can scroll into view */
+    transform: translateY(calc(var(--sheet-full) - var(--sheet-h)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: var(--pop-shadow);
+  }
+  .panel[data-snap="peek"] {
+    overflow: hidden;
+  }
+  .sheet-top {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: block;
+    padding: 0 16px 10px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+  }
+  .sheet-handle {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    touch-action: none; /* the drag moves the sheet, not the page */
+    cursor: grab;
+  }
+  .sheet-handle:active {
+    transform: none;
+  }
+  .sheet-handle .grip {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--edge);
+  }
+  .sheet-summary {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  /* the map's buttons sit just above the sheet */
   .map-bottom {
+    bottom: 12px;
     flex-wrap: wrap;
+    transform: translateY(calc(-1 * var(--sheet-h)));
   }
+  /* the timeline on two rows: the buttons and the speed, then the scrubber and the position */
   .timeline-bar {
     order: 3;
     flex-basis: 100%;
     max-width: none;
+    display: grid;
+    grid-template-columns: 44px 44px 44px 1fr auto;
+    grid-template-areas:
+      "back play fwd . speed"
+      "scrub scrub scrub scrub label";
+    gap: 0 8px;
+    padding: 4px 10px 6px;
+    border-radius: 22px;
+  }
+  .tl-back {
+    grid-area: back;
+  }
+  .tl-play {
+    grid-area: play;
+  }
+  .tl-fwd {
+    grid-area: fwd;
+  }
+  .tl-speed {
+    grid-area: speed;
+    align-self: center;
+    justify-self: end;
+  }
+  .tl-scrub {
+    grid-area: scrub;
+    min-width: 0;
   }
   .tl-label {
+    grid-area: label;
+    align-self: center;
     min-width: 0 !important;
   }
   .ctl-stack {
     display: grid;
-    grid-template-columns: repeat(2, 36px);
+    grid-template-columns: repeat(2, 44px);
     margin-left: auto;
+  }
+  /* With the sheet at half only the timeline fits above it; at full the sheet covers the map. */
+  .app[data-snap="half"] .ctl-stack,
+  .app[data-snap="half"] .layers,
+  .app[data-snap="full"] .map-bottom {
+    visibility: hidden;
+  }
+  /* At half and full the timeline sits in the sheet, under the summary (ui.js moves it). */
+  .sheet-top .timeline-bar {
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* In Step through the debugger's own buttons step, so the docked bar keeps play, the scrubber and the speed. */
+  .panel[data-show="step"] .sheet-top .timeline-bar {
+    grid-template-columns: 44px 1fr auto;
+    grid-template-areas:
+      "play . speed"
+      "scrub scrub label";
+  }
+  .panel[data-show="step"] .sheet-top .tl-back,
+  .panel[data-show="step"] .sheet-top .tl-fwd {
+    display: none;
+  }
+  /* sticky things at the sheet's foot stick to what shows of it */
+  .tour {
+    bottom: var(--sheet-pad, 0px);
+  }
+  .map canvas {
+    -webkit-touch-callout: none; /* a long press on the map is the page's, not the browser's */
+    user-select: none;
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .panel,
+  .map-bottom {
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .panel.dragging,
+  .app:has(.panel.dragging) .map-bottom {
+    transition: none;
   }
 }

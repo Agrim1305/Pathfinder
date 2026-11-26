@@ -230,5 +230,128 @@
     };
   }
 
-  window.UI = { combobox, popover, timeline, hashGet, hashSet };
+  // ---------- bottom sheet: the panel on phones (below 768 px) ----------
+  // The panel slides up over the map, with three heights: peek (the handle
+  // and a one-line summary), half and full. Drag the handle and the sheet
+  // follows the finger; let go and it settles on the nearest height, or a
+  // flick carries it on to the next. Tap the handle, or press Enter or Space
+  // on it, to go up a step, and from full back to peek. At half and full the
+  // element in opts.dock (the timeline) moves into the top of the sheet,
+  // under the summary, so nothing floats over the map; at peek it goes back.
+  // opts.onChange(snap, shown) is called after every move, with how many
+  // pixels of the sheet will show. Wider than 767 px it does nothing.
+  //
+  // The sheet is always full height and slides with a transform, so moving
+  // it never lays the page out again. On the panel's parent: --sheet-h is
+  // how much shows (the map's buttons ride on it), --sheet-full the full
+  // height, and --sheet-pad the part below the screen, as padding so the
+  // panel can still scroll to its end.
+  const PHONE = matchMedia("(max-width: 767px)");
+  const SNAPS = ["peek", "half", "full"];
+  const SNAP_SAY = { peek: "Show more of the panel", half: "Show all of the panel", full: "Show less of the panel" };
+  function sheet(panel, handle, opts = {}) {
+    const host = panel.parentElement, top = handle.parentElement, summary = top.querySelector(".sheet-summary"), bar = opts.dock;
+    const home = bar && { parent: bar.parentElement, next: bar.nextSibling };
+    let snap = "peek", drag = null, shown = 0;
+    const heights = () => {
+      // peek: the handle and the summary, whether or not the timeline sits under them
+      const H = host.clientHeight, peek = summary.offsetTop + summary.offsetHeight + 11;
+      return { peek, half: Math.round(Math.max(peek + 160, H * 0.5)), full: H - 8 };
+    };
+    const dock = (on) => {
+      if (!bar) return;
+      if (on && bar.parentElement !== top) top.appendChild(bar);
+      else if (!on && bar.parentElement === top) home.parent.insertBefore(bar, home.next);
+    };
+    const show = (h) => {
+      shown = Math.round(h);
+      host.style.setProperty("--sheet-h", shown + "px");
+    };
+    const to = (name) => {
+      snap = name;
+      if (!PHONE.matches) return dock(false);
+      dock(name !== "peek");
+      const H = heights();
+      panel.dataset.snap = host.dataset.snap = name;
+      if (name === "peek") panel.scrollTop = 0;
+      host.style.setProperty("--sheet-full", H.full + "px");
+      host.style.setProperty("--sheet-pad", H.full - H[name] + "px");
+      show(H[name]);
+      handle.setAttribute("aria-label", SNAP_SAY[name]);
+      handle.setAttribute("aria-expanded", String(name !== "peek"));
+      if (opts.onChange) opts.onChange(name, H[name]);
+    };
+    const next = () => to(SNAPS[(SNAPS.indexOf(snap) + 1) % SNAPS.length]);
+    handle.addEventListener("pointerdown", (e) => {
+      if (!PHONE.matches) return;
+      handle.setPointerCapture(e.pointerId);
+      drag = { y: e.clientY, h: shown, moved: false, trail: [[e.timeStamp, e.clientY]] };
+      panel.classList.add("dragging");
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y, H = heights();
+      if (Math.abs(dy) > 6) drag.moved = true;
+      if (!drag.moved) return;
+      show(Math.max(H.peek, Math.min(H.full, drag.h - dy))); // follows the finger 1:1
+      drag.trail.push([e.timeStamp, e.clientY]);
+      while (drag.trail.length > 2 && e.timeStamp - drag.trail[0][0] > 100) drag.trail.shift();
+    });
+    const release = (e) => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      panel.classList.remove("dragging");
+      if (!d.moved) return e.type === "pointerup" && next(); // a tap
+      // A flick (faster than 0.4 px/ms) goes on to the next height that way;
+      // a slower release settles on the nearest height.
+      const [t0, y0] = d.trail[0], v = (e.clientY - y0) / Math.max(1, e.timeStamp - t0), H = heights();
+      if (Math.abs(v) >= 0.4) {
+        const ahead = v < 0 ? SNAPS.filter((s) => H[s] > shown + 1) : SNAPS.filter((s) => H[s] < shown - 1).reverse();
+        return to(ahead[0] || (v < 0 ? "full" : "peek"));
+      }
+      to(SNAPS.reduce((a, b) => (Math.abs(H[b] - shown) < Math.abs(H[a] - shown) ? b : a)));
+    };
+    handle.addEventListener("pointerup", release);
+    handle.addEventListener("pointercancel", release);
+    handle.addEventListener("click", (e) => e.detail === 0 && next()); // Enter or Space; a tap is handled on pointerup
+    new ResizeObserver(() => !drag && PHONE.matches && to(snap)).observe(host);
+    PHONE.addEventListener("change", () => {
+      if (PHONE.matches) return to(snap);
+      dock(false);
+      for (const v of ["--sheet-h", "--sheet-full", "--sheet-pad"]) host.style.removeProperty(v);
+      delete panel.dataset.snap;
+      delete host.dataset.snap;
+    });
+    to(snap);
+    return { to, get: () => snap, phone: () => PHONE.matches, shown: () => shown };
+  }
+
+  // On a phone, the fit options that frame a route in the part of the map
+  // that shows: below the buttons at its top, and above the sheet (which
+  // shows `shown` px) and every control riding on the map above it, with
+  // 12 px to spare. Worked out from the layout and the sheet's settled
+  // height, since the sheet and the controls may still be sliding. Null on
+  // wider screens. For MapView.fitOpts: fill is the share of the map to
+  // fill, nudge how far below its middle to centre.
+  function phoneFit(map, shown) {
+    if (!PHONE.matches) return null;
+    const m = map.getBoundingClientRect(), H = m.height;
+    let top = 0, bottom = H - shown;
+    for (const el of map.querySelectorAll(".map-tl > *, .map-tr > *")) {
+      const r = el.getBoundingClientRect();
+      if (r.height) top = Math.max(top, r.bottom - m.top);
+    }
+    // the controls along the bottom ride 12 px above the sheet (see layout.css)
+    const row = map.querySelector(".map-bottom");
+    if (row) {
+      const base = H - 12 - row.offsetHeight - shown;
+      for (const el of row.children)
+        if (el.offsetHeight && getComputedStyle(el).visibility !== "hidden") bottom = Math.min(bottom, base + el.offsetTop);
+    }
+    (top += 12), (bottom -= 12);
+    return { fill: [0.86, Math.max(0.15, (bottom - top) / H)], nudge: (top + bottom) / 2 - H / 2 };
+  }
+
+  window.UI = { combobox, popover, timeline, hashGet, hashSet, sheet, phoneFit };
 })();
