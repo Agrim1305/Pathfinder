@@ -3,7 +3,10 @@
 // fewer junctions than Dijkstra" and "on all 300 test walks". It runs the
 // same seeded walks as tests/test_adelaide_routes.py (reading the count and
 // seed from that file) and fails if a quoted percentage is more than 2
-// points from the measured one, or a quoted walk count differs.
+// points from the measured one, or a quoted walk count differs. It also checks
+// that the README's Performance section quotes docs/benchmarks/adelaide.json
+// (written by tools/bench_adelaide.js) as rounded there; it never times
+// anything itself, since timings on shared CI runners are noisy.
 // Run from the project root: node tests/test_claims.js
 const assert = require("assert");
 const fs = require("fs");
@@ -45,4 +48,26 @@ for (const file of ["docs/index.html", "README.md"]) {
     checks++;
   }
 }
+// The README's Performance section against the saved benchmark run.
+const bench = JSON.parse(read("docs/benchmarks/adelaide.json"));
+const perf = read("README.md").split("## Performance")[1].split("\n## ")[0].replace(/\\\*/g, "*").replace(/\s+/g, " ");
+const quoted = (re, what) => {
+  const m = re.exec(perf);
+  assert.ok(m, `README's Performance section quotes ${what}`);
+  return m.slice(1).map((x) => x.replace(/,/g, ""));
+};
+// a figure matches when it equals the measurement rounded to the places the README shows
+const matches = ([txt], value, what) => {
+  const places = (txt.split(".")[1] || "").length;
+  assert.strictEqual(Number(txt), Number(value.toFixed(places)), `README says ${what} ${txt}, the benchmark measured ${value}`);
+  checks++;
+};
+matches(quoted(/A\* finds a route in a median of ([\d.]+) ms/, "A*'s median time"), bench.summary.astar.p50_ms, "A*'s median time is");
+matches(quoted(/99% of walks finish within ([\d.]+) ms/, "A*'s p99"), bench.summary.astar.p99_ms, "A*'s p99 is");
+matches(quoted(/median of (\d+)% fewer junctions than Dijkstra/, "the junctions saved"), bench.astar_median_saving_vs_dijkstra * 100, "A* checks this % fewer junctions:");
+matches(quoted(/over ([\d,]+) seeded random walks/, "the walk count"), bench.method.pairs, "the walk count is");
+const [same, of] = quoted(/([\d,]+) of ([\d,]+) walks match Dijkstra/, "the walks that match");
+assert.ok(Number(same) === bench.correctness.astar_equals_dijkstra_distance && Number(of) === bench.correctness.of, `README says ${same} of ${of} walks match, the benchmark found ${bench.correctness.astar_equals_dijkstra_distance} of ${bench.correctness.of}`);
+checks++;
+
 console.log(`${checks} of ${checks} quoted figures match the measurement (${walks.length} walks, A* checks a median of ${measured.toFixed(1)}% fewer junctions)`);

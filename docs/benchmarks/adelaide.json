@@ -1,0 +1,107 @@
+{
+  "generated": "2026-11-26T23:29:19.227Z",
+  "graph": {
+    "junctions": 7539,
+    "segments": 11602
+  },
+  "method": {
+    "pairs": 1000,
+    "seed": 42,
+    "reps_per_pair": 5,
+    "timing": "median of reps per pair; single thread; after a 200-pair warm-up"
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "platform": "darwin arm64",
+    "cpu": "Apple M4",
+    "cores": 10
+  },
+  "correctness": {
+    "astar_equals_dijkstra_distance": 1000,
+    "of": 1000
+  },
+  "astar_median_saving_vs_dijkstra": 0.774,
+  "summary": {
+    "bfs": {
+      "name": "BFS",
+      "p50_ms": 0.287,
+      "p95_ms": 0.555,
+      "p99_ms": 0.598,
+      "median_expanded": 3797,
+      "p95_expanded": 7114,
+      "queries_per_sec_one_core": 3438
+    },
+    "ucs": {
+      "name": "Dijkstra",
+      "p50_ms": 0.671,
+      "p95_ms": 1.378,
+      "p99_ms": 1.48,
+      "median_expanded": 3776,
+      "p95_expanded": 7082,
+      "queries_per_sec_one_core": 1462
+    },
+    "astar": {
+      "name": "A*",
+      "p50_ms": 0.132,
+      "p95_ms": 0.747,
+      "p99_ms": 1.113,
+      "median_expanded": 709,
+      "p95_expanded": 3229,
+      "queries_per_sec_one_core": 4401
+    }
+  },
+  "byLength": [
+    {
+      "label": "under 500 m",
+      "walks": 63,
+      "ucs": {
+        "p50_ms": 0.031,
+        "median_expanded": 241
+      },
+      "astar": {
+        "p50_ms": 0.007,
+        "median_expanded": 36
+      },
+      "astar_saving": 0.851
+    },
+    {
+      "label": "500 m to 1 km",
+      "walks": 157,
+      "ucs": {
+        "p50_ms": 0.156,
+        "median_expanded": 1076
+      },
+      "astar": {
+        "p50_ms": 0.025,
+        "median_expanded": 157
+      },
+      "astar_saving": 0.854
+    },
+    {
+      "label": "1 to 2 km",
+      "walks": 402,
+      "ucs": {
+        "p50_ms": 0.585,
+        "median_expanded": 3241
+      },
+      "astar": {
+        "p50_ms": 0.107,
+        "median_expanded": 594
+      },
+      "astar_saving": 0.817
+    },
+    {
+      "label": "over 2 km",
+      "walks": 378,
+      "ucs": {
+        "p50_ms": 1.12,
+        "median_expanded": 5919
+      },
+      "astar": {
+        "p50_ms": 0.397,
+        "median_expanded": 1821
+      },
+      "astar_saving": 0.692
+    }
+  ]
+}
