@@ -44,6 +44,7 @@
   let R = null, terrain = null, terrainKey = "", labels = [], view = null, lastHash = "", tl = null;
   let camKey = "", moving = false, settle = 0; // whether the camera is moving, for the lighter 3D surface
   let dbg = { R: null, algo: "" }; // Step through's recorded lines, for the current run and algorithm
+  let sheet = null, press = null, fitTo = null; // the panel as a bottom sheet on a phone; a touch that may become a long press; where the last fit left the camera
 
   const rows = () => S.grid.length, cols = () => S.grid[0].length;
   const same = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -362,7 +363,7 @@
       style: S.style, fromStyle: S.fromStyle, fade,
       layers: S.layers, hover: S.hover, focus: S.focus,
       step, debug,
-      controls: MapLabels.controlBoxes(view.canvas, document.querySelectorAll("#mapbox .map-tl > *, #mapbox .map-tr > *, #mapbox .map-bottom > *")),
+      controls: MapLabels.controlBoxes(view.canvas, document.querySelectorAll("#mapbox .map-tl > *, #mapbox .map-tr > *, #mapbox .map-bottom > *, #panel")),
     });
     if (S.hover || S.focus) placeTip();
     return busy;
@@ -619,6 +620,10 @@
       $("qKind").textContent = QUEUE_KIND[S.algo];
       $("qTip").dataset.tip = QUEUE_NOTE[S.algo];
     } else tl(k, tm.N, state, `Step ${fmt(k)} of ${fmt(tm.N)}`);
+    // what the sheet shows at its lowest, on a phone
+    $("sheetSummary").textContent = S.mode === "step"
+      ? `Step ${fmt(debugRun().replay.to(k).pops)} of ${fmt(R[S.algo].nodes)}: ${Debug.sentence(S.algo, debugRun().events[k], R[S.algo])}`
+      : Runs.headline(R).title;
     const cur = $("cursor");
     if (cur) cur.setAttribute("x1", ((k / tm.N) * 600).toFixed(1)), cur.setAttribute("x2", ((k / tm.N) * 600).toFixed(1));
   }
@@ -667,7 +672,14 @@
     if (!cell || tip.hidden) return;
     const [X, Y] = view.P(cell[1] + 1, cell[0], terrain.heightAt(cell[1] + 1, cell[0]) * terrain.zScale);
     // in Step through the tooltip overlaps the cell's edge, so the pointer can reach its button
-    const x = Math.min(view.W - tip.offsetWidth - 8, Math.max(8, X + (S.mode === "step" ? -6 : 6))), y = Math.min(view.H - tip.offsetHeight - 8, Math.max(8, Y));
+    const w = tip.offsetWidth, h = tip.offsetHeight, x = Math.min(view.W - w - 8, Math.max(8, X + (S.mode === "step" ? -6 : 6)));
+    let y = Math.min(view.H - h - 8, Math.max(8, Y));
+    // Pushed back onto a narrow map, the tooltip could cover its own cell: then it goes above the cell, or below.
+    const z = (u, v) => terrain.heightAt(u, v) * terrain.zScale, mid = view.P(cell[1] + 0.5, cell[0] + 0.5, z(cell[1] + 0.5, cell[0] + 0.5));
+    if (x < mid[0] + 6 && x + w > mid[0] - 6 && y < mid[1] + 6 && y + h > mid[1] - 6) {
+      const above = view.P(cell[1] + 0.5, cell[0], z(cell[1] + 0.5, cell[0]))[1] - h - 8, below = view.P(cell[1] + 0.5, cell[0] + 1, z(cell[1] + 0.5, cell[0] + 1))[1] + 8;
+      y = above >= 8 ? above : Math.min(view.H - h - 8, below);
+    }
     tip.style.transform = `translate(${x}px, ${y}px)`;
   }
 
@@ -676,12 +688,34 @@
   // timeline along the bottom; in 3D leave room for the hills.
   function fitBoard(instant) {
     const pts = [0, 0, cols(), rows()], d3 = view.mode3d;
-    Object.assign(view.fitOpts, d3 ? { fill: [0.84, 0.62], nudge: 18 } : { fill: [0.86, 0.78], nudge: -12 });
+    // on a phone, the board fits the map that shows above the sheet; in 3D the hill needs some of that room
+    const phone = UI.phoneFit($("mapbox"), sheet.shown());
+    if (phone && d3) (phone.fill[1] *= 0.72), (phone.nudge += 0.12 * phone.fill[1] * view.H);
+    Object.assign(view.fitOpts, d3 ? { fill: [0.84, 0.62], nudge: 18 } : { fill: [0.86, 0.78], nudge: -12 }, phone);
     const pose = d3 ? POSE_3D : { th: 0, tilt: 0 };
     const k = view.framing(pts, pose.th, pose.tilt).k;
     view.kRange = [k * 0.6, k * 8];
     view.fit(pts, instant);
+    fitTo = view.tween ? view.tween.to : Object.assign({}, view.cam);
   }
+  // On a phone, when the sheet settles at peek or half, fit the board again
+  // in the map that still shows, unless a finger is on the map or it has been moved by hand
+  // since the last fit.
+  function sheetMoved(snap) {
+    if (snap === "full" || !view || !sheet || !sheet.phone() || view.drag || view.pinch || view.grabbed || view.ptrs.size) return;
+    const moved = view.tween ? view.tween.to !== fitTo : fitTo && ["th", "tilt", "k", "cx", "cy"].some((k) => Math.abs(view.cam[k] - fitTo[k]) > 1e-6 * (1 + Math.abs(fitTo[k])));
+    if (!moved) fitBoard(false);
+  }
+  // The board's box on screen, every corner at its height: for tools/check_layout.js.
+  window.gridBoardBox = () => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let r = 0; r <= rows(); r++)
+      for (let c = 0; c <= cols(); c++) {
+        const [x, y] = view.P(c, r, terrain.heightAt(c, r) * terrain.zScale);
+        (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y));
+      }
+    return [x0, y0, x1, y1];
+  };
 
   function bind() {
     const sel = $("map");
@@ -718,7 +752,12 @@
       view.kick();
     }));
     UI.popover($("layersBtn"), $("layersPanel"), () => view && view.kick());
-    UI.popover($("aboutBtn"), $("aboutPanel"), () => view && view.kick());
+    const about = UI.popover($("aboutBtn"), $("aboutPanel"), () => view && view.kick());
+    // "?" in the header opens the same help: about the board and moving the map
+    $("helpBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      about($("aboutPanel").hidden);
+    });
     $("resetPins").addEventListener("click", () => {
       const s = S.base.start, e = S.base.end;
       if (!dry(s) || !dry(e)) return note("A pin's first cell is creek now. Reset the map first.");
@@ -738,6 +777,7 @@
       S.note = moved ? "The map is back to how it started, and so are the pins." : "";
       refresh("end");
     });
+    sheet = UI.sheet($("panel"), $("sheetHandle"), { dock: $("timeline"), onChange: sheetMoved }); // the timeline moves into the sheet at half and full
     tl = UI.timeline($("timeline"), {
       toggle: () => (S.playing ? pause() : play()),
       step: (d) => {
@@ -821,7 +861,33 @@
       renderTip();
       view.kick();
     });
+    // Step through on a touch screen: a long press on a cell pauses on it (or
+    // stops pausing on it) and shows its tooltip, without the tap that follows
+    // moving a pin.
+    cv.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch") return;
+      S.longPressed = false; // (a long press on a pin leaves it set: the pin's drag takes the release)
+      if (S.tipPinned) (S.tipPinned = false), (S.hover = null), renderTip();
+      if (S.mode !== "step") return;
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+        press = null;
+        const cell = cellAt(x, y, true);
+        if (!cell || !dry(cell)) return;
+        togglePause(cell);
+        S.hover = cell;
+        S.tipPinned = S.longPressed = true;
+        renderTip();
+        view.kick();
+        if (navigator.vibrate) navigator.vibrate(10);
+      }, 550) };
+    });
+    const endPress = () => press && (clearTimeout(press.timer), (press = null));
+    cv.addEventListener("pointermove", (e) => press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 && endPress());
+    cv.addEventListener("pointerup", endPress);
+    cv.addEventListener("pointercancel", endPress);
     cv.addEventListener("pointerleave", (e) => {
+      if (S.tipPinned) return; // a long press's tooltip stays until the next touch
       if (S.mode === "step" && $("tip").contains(e.relatedTarget)) return;
       S.hover = null;
       renderTip();
@@ -862,6 +928,7 @@
     height: () => $("mapbox").clientHeight, // the map box sets the size (../shared/layout.css)
     draw: frame,
     pick: (X, Y) => {
+      if (S.longPressed) return (S.longPressed = false); // that press paused on a cell
       const cell = cellAt(X, Y, S.view === "3d");
       if (cell) apply(cell, { done: new Set() });
     },

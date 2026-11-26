@@ -574,22 +574,62 @@ button {
   }
 }
 
-@media (max-width: 700px) {
+/* Phones: the header takes two rows, the brand and the buttons, then the
+   pages; every control is at least 44 px for a finger. */
+@media (max-width: 767px) {
   .top {
-    padding: 10px 16px;
+    gap: 8px 12px;
+    padding: 8px 12px;
   }
-  .top-controls,
-  .nav-seg {
-    width: 100%;
+  .brand span {
+    display: none;
+  }
+  .top-controls {
     flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    gap: 8px;
+  }
+  .theme-btn [data-theme-name] {
+    display: none; /* the icon shows the choice; the button's name still says it */
+  }
+  .brand,
+  .gh {
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .gh {
+    align-items: center;
+    min-width: 44px;
+  }
+  .btn.link {
+    min-height: 44px;
   }
   .nav-seg {
-    display: flex;
+    order: 3;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
   }
-  .top-controls > * {
-    flex: none;
+  .btn,
+  .seg > *,
+  .cb input,
+  .tl-speed,
+  select,
+  .learn summary,
+  .lay {
+    min-height: 44px;
+  }
+  .btn.sq,
+  .timeline-bar .tl-back,
+  .timeline-bar .tl-fwd {
+    width: 44px;
+    min-height: 44px;
+  }
+  .tl-scrub {
+    height: 44px;
+  }
+  .qtip::after {
+    inset: -13px; /* a 44 px target around the 18 px circle */
   }
 }
 @media (prefers-reduced-motion: no-preference) {

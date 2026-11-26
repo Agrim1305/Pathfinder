@@ -742,3 +742,17 @@
   background: var(--surface);
   font-size: 13px;
 }
+
+/* Phones: every control at least 44 px (these sizes beat the shared rule) */
+@media (max-width: 767px) {
+  .dbg-ctl .back,
+  .tip-btn,
+  .board-row select {
+    min-height: 44px;
+  }
+  .log button {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}

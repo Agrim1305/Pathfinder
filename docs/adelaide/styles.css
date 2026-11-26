@@ -311,3 +311,17 @@
   color: var(--tip-ink);
 }
 
+/* Phones: every control at least 44 px (these sizes beat the shared rule) */
+@media (max-width: 767px) {
+  .walk {
+    grid-template-columns: 38px minmax(0, 1fr) 44px 44px;
+  }
+  .walk .btn.sq,
+  .walk .swap {
+    width: 44px !important;
+    min-height: 44px;
+  }
+  .actions .primary {
+    min-height: 44px;
+  }
+}

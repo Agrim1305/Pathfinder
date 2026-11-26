@@ -226,6 +226,7 @@
 
     // Zoom by f, keeping the ground point under (X, Y) where it is.
     zoomAt(X, Y, f) {
+      this.tween = null; // a zoom interrupts a fit or a glide, rather than being undone by it
       const g = this.unP(X, Y);
       this.cam.k = this.clampK(this.cam.k * f);
       this.hold(g, X, Y);

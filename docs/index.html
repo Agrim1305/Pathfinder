@@ -14,7 +14,7 @@
         if (/[#&](view|map|mode|seed)=/.test(location.hash)) location.replace("grid/" + location.hash);
       })();
     </script>
-    <script src="shared/theme.js?v=32"></script>
+    <script src="shared/theme.js?v=35"></script>
     <link rel="preload" href="adelaide/data/adelaide_cbd.json" as="fetch" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,9 +22,9 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
     />
-    <link rel="stylesheet" href="shared/theme.css?v=32" />
-    <link rel="stylesheet" href="shared/layout.css?v=32" />
-    <link rel="stylesheet" href="adelaide/styles.css?v=32" />
+    <link rel="stylesheet" href="shared/theme.css?v=35" />
+    <link rel="stylesheet" href="shared/layout.css?v=35" />
+    <link rel="stylesheet" href="adelaide/styles.css?v=35" />
   </head>
   <body>
     <header class="top">
@@ -47,6 +47,10 @@
 
     <main class="app">
       <div class="panel" id="panel">
+        <div class="sheet-top">
+          <button type="button" class="sheet-handle" id="sheetHandle" aria-controls="panel" aria-expanded="false" aria-label="Show more of the panel"><span class="grip" aria-hidden="true"></span></button>
+          <p class="sheet-summary" id="sheetSummary"></p>
+        </div>
         <div class="panel-head">
           <h1>How does a map find your route?</h1>
           <p>Pick two places and watch three algorithms find a walking route.</p>
@@ -238,14 +242,14 @@
         </div>
       </div>
     </main>
-    <script src="adelaide/graph.js?v=32"></script>
-    <script src="adelaide/palette.js?v=32"></script>
-    <script src="adelaide/text.js?v=32"></script>
-    <script src="shared/timing.js?v=32"></script>
-    <script src="shared/view.js?v=32"></script>
-    <script src="shared/labels.js?v=32"></script>
-    <script src="shared/scroll.js?v=32"></script>
-    <script src="shared/ui.js?v=32"></script>
-    <script src="adelaide/map.js?v=32"></script>
+    <script src="adelaide/graph.js?v=35"></script>
+    <script src="adelaide/palette.js?v=35"></script>
+    <script src="adelaide/text.js?v=35"></script>
+    <script src="shared/timing.js?v=35"></script>
+    <script src="shared/view.js?v=35"></script>
+    <script src="shared/labels.js?v=35"></script>
+    <script src="shared/scroll.js?v=35"></script>
+    <script src="shared/ui.js?v=35"></script>
+    <script src="adelaide/map.js?v=35"></script>
   </body>
 </html>

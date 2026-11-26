@@ -31,7 +31,10 @@ the same length, and A\* finds that best route while expanding **59% fewer nodes
 Every number on screen comes from a real run of the three searches. Light and dark themes
 follow your system, and the button in the header cycles System, Light and Dark. Every view
 has the same timeline: play or pause (Space), step back or forward (the arrow keys, ten at a
-time with Shift) and a speed from 0.25x to 4x that stays in the link.
+time with Shift) and a speed from 0.25x to 4x that stays in the link. On a phone the panel
+becomes a sheet over the map: drag or tap its handle to show a one-line summary, half of it
+or all of it, and the map refits the route into what still shows. In Step through a long
+press on a cell pauses there.
 
 **Adelaide CBD**, the front page: BFS, Dijkstra and A\* on the real walking network, in 2D
 or 3D. The map fills the window and a panel beside it walks through three steps: choose
@@ -203,8 +206,12 @@ camera), `test_labels.js` (map labels never overlap each other, a pin or a contr
 measurement), `test_debug.js` (every line Step through shows matches the real search's trace,
 stepping back is exact, and pause points stop at the right lines), `test_text.js` (the Adelaide pin names, place search and summary sentence) and
 `test_contrast.js` (every text and control colour meets WCAG AA in both themes).
-`node tools/check_layout.js http://localhost:8000/` checks in headless Chrome that the front
-page fits one screen at 1440 x 900 and 1920 x 1080 in both themes.
+Two scripts check the pages themselves in headless Chrome. `node tools/check_layout.js
+http://localhost:8000/` checks that both pages fit at 1440 x 900, 1920 x 1080, 390 x 844
+and 768 x 1024 in both themes, with every control at least 44 px on a phone, and
+`node tools/check_pages.js http://localhost:8000/` drives the controls: the search boxes,
+cards, timeline and keys, Step through's debugger, and the phone sheet's taps, drags, flicks
+and long press.
 GitHub Actions runs them all on every push. The Adelaide tests need Node and NetworkX
 (`pip install -r tools/requirements.txt`) and skip themselves without them; CI installs both
 and fails if they skip. The grid tests check that:

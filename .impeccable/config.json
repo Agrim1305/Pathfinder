@@ -8,6 +8,15 @@
         "value": "geist",
         "createdAt": "2026-11-18T05:31:07.385Z",
         "reason": "user confirmed: Geist matches the approved designs for both pages"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/grid/index.html"
+        ],
+        "createdAt": "2026-11-26T23:54:20.658Z",
+        "reason": "Agent: the flagged fieldset is the Pause points popover, a floating layer opened from a button inside the phone bottom sheet, not a card laid inside a card"
       }
     ]
   }
