@@ -155,6 +155,14 @@ searches run again and race on a timeline of about 7 seconds.
 
 Map data © OpenStreetMap contributors, ODbL.
 
+## Performance
+
+On the Adelaide walking network, A\* finds a route in a median of 0.13 ms, and 99% of
+walks finish within 1.1 ms, timed on one core over 1,000 seeded random walks. It checks a
+median of 77% fewer junctions than Dijkstra, and 1,000 of 1,000 walks match Dijkstra's
+distance exactly. [BENCHMARKS.md](BENCHMARKS.md) has the method, the tables for each search
+and walk length, and the one command that reruns it.
+
 ## Quick start
 
 Requires Python 3.10 or newer. No packages to install.
