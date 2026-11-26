@@ -36,3 +36,6 @@ ENV/
 env/
 # Raw OpenStreetMap download from tools/fetch_adelaide.py (about 9 MB)
 data/adelaide_raw.json
+
+# Claude Code settings for this machine (launch configs for the preview pane)
+.claude/
