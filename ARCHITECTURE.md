@@ -278,3 +278,16 @@ in headless Chrome, in both themes, on a first and a return visit.
 `docs/adelaide/palette.js` holds the map's light and dark colours; the page fades between
 them with the theme. `docs/adelaide/index.html` forwards old links to the front page, and the
 front page sends old grid links (`#view=`, `#map=`) on to `grid/`.
+
+## Status
+
+The feature list is complete, and Pathfinder is frozen: no further features are planned.
+It holds the Adelaide CBD map (three searches racing on the real walking network, in 2D and
+3D), the grid in 2D and 3D, the Step through debugger, the phone sheet, the latency benchmark
+(BENCHMARKS.md), and the checks described above: the unit and NetworkX tests in CI, and the
+layout and page checks in `tools/`.
+
+Known limits. Nothing has been checked by hand in Safari (desktop or iOS), with a trackpad's
+pinch and rotate gestures, or on a real phone; the pages have only been driven in headless
+Chrome, with touch emulated for the phone sizes. From 768 to 1023 px the map sits above the
+panel rather than beside a drawer. Benchmark timings come from one machine.
