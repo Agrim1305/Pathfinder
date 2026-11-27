@@ -49,6 +49,11 @@ checked and how far it is from the start.
   <img alt="Adelaide CBD in 3D beside the three-step panel: A* and Dijkstra find the same 20 min walk, A* checking 314 junctions to Dijkstra's 2,979, and the BFS route is 5 min longer" src="docs/screenshots/adelaide-light.png">
 </picture>
 
+On a phone (390 x 844, dark theme) the same page puts the panel in a sheet at the foot of the
+screen; here it is at its lowest, with the walk framed above the map's buttons.
+
+<img alt="Adelaide CBD on a phone in the dark theme: the walk from War Memorial Dr to Gouger St on the 3D map, the map's buttons and timeline above a sheet that shows the walk's summary, 20 min on foot" src="docs/screenshots/phone-adelaide-dark.png" width="300">
+
 **Grid 2D**: the same searches on a hilly grid, laid out like the Adelaide page: the map on
 the left and a panel on the right that sets up the board, compares the routes and says what
 happened. Scrub through every step, hover a cell for its real g, h and f, turn on "Cells A\*
