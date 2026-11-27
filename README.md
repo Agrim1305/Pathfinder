@@ -2,6 +2,8 @@
 
 ![tests](https://github.com/Agrim1305/Pathfinder/actions/workflows/tests.yml/badge.svg)
 
+![Pathfinder finding a walking route across Adelaide's CBD](docs/screenshots/demo.gif)
+
 Finds the lowest-effort route across terrain with hills and obstacles, and shows why the
 choice of search algorithm matters. BFS, Dijkstra (Uniform Cost Search) and A\* are
 implemented from scratch in Python with no external dependencies.
